@@ -78,17 +78,24 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
   const isLeagueIdInput = Boolean(extractLeagueId(query));
 
   return (
-    <div className="pb-safe relative min-h-[100dvh] w-full overflow-x-hidden bg-[#101829] text-white">
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+    <div className="pb-safe relative min-h-[100dvh] min-h-[100lvh] w-full overflow-x-hidden bg-[#101829] text-white">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="absolute -right-24 -top-24 h-[430px] w-[430px] rounded-full opacity-22 blur-3xl"
+          className="absolute -right-24 top-10 h-[400px] w-[400px] rounded-full opacity-20 blur-3xl"
           style={{ backgroundColor: '#00CEB8' }}
         />
         <div
-          className="absolute -left-24 top-1/3 h-[360px] w-[360px] rounded-full opacity-18 blur-3xl"
+          className="absolute -left-24 top-1/3 h-[340px] w-[340px] rounded-full opacity-16 blur-3xl"
           style={{ backgroundColor: '#38BDF8' }}
         />
         <div className="grain-overlay" />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(to bottom, #101829 0%, rgba(16,24,41,0) 14%, rgba(16,24,41,0) 84%, #101829 100%)',
+          }}
+        />
       </div>
 
       <div className="pt-safe relative z-10 mx-auto max-w-lg px-4 pb-12">
