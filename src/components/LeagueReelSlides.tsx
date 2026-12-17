@@ -10,6 +10,7 @@ import { allPlayScene } from './LeagueLab';
 import { leagueMedianSlides } from './LeagueMedian';
 import { recordSlides, seasonSlides } from './Records';
 import { leagueDeals } from './TradeDesk';
+import { formatRecord } from '../utils/leagueMedian';
 
 interface BuildLeagueReelOpts {
   bundle: WrappedBundle;
@@ -290,8 +291,8 @@ export function buildLeagueReelSlides({
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-slate-200">
                     {div.above500Count} of {div.teamCount} teams finished above .500. Division winner:{' '}
-                    <span className="font-bold text-white">{winTeam?.teamName}</span> ({winTeam?.wins}–{winTeam?.losses}
-                    ).
+                    <span className="font-bold text-white">{winTeam?.teamName}</span> (
+                    {winTeam ? formatRecord(winTeam.wins, winTeam.losses, winTeam.ties) : ''}).
                   </p>
                 </motion.div>
               );
@@ -303,7 +304,8 @@ export function buildLeagueReelSlides({
               <Avatar src={worstWinner.avatar} alt={worstWinner.teamName} size="sm" ringColor="#00CEB8" />
               <div className="text-xs text-slate-200">
                 <span className="font-bold text-white">{worstWinner.teamName}</span> won {worstDiv.name} at{' '}
-                {worstWinner.wins}–{worstWinner.losses} and locked up the #{worstWinner.seed} seed.
+                {formatRecord(worstWinner.wins, worstWinner.losses, worstWinner.ties)} and locked up the #
+                {worstWinner.seed} seed.
               </div>
             </div>
           )}
@@ -339,7 +341,7 @@ export function buildLeagueReelSlides({
               tag: 'WORST SCHEDULE LUCK',
               mgr: cursedMgr,
               big: `${cursedMgr.luckDelta.toFixed(2)}W`,
-              note: `Scored ${cursedMgr.pfOfficial.toFixed(2)} points (#${cursedMgr.pfRank} PF) and went ${cursedMgr.allPlayWins}–${cursedMgr.allPlayLosses} all-play, yet finished ${cursedMgr.wins}–${cursedMgr.losses}.`,
+              note: `Scored ${cursedMgr.pfOfficial.toFixed(2)} points (#${cursedMgr.pfRank} PF) and went ${formatRecord(cursedMgr.allPlayWins, cursedMgr.allPlayLosses, cursedMgr.allPlayTies)} all-play, yet finished ${formatRecord(cursedMgr.wins, cursedMgr.losses, cursedMgr.ties)}.`,
             },
             {
               tag: 'MOST POINTS AGAINST',
@@ -351,7 +353,7 @@ export function buildLeagueReelSlides({
               tag: 'LUCKIEST SCHEDULE',
               mgr: luckiestMgr,
               big: `+${luckiestMgr.luckDelta.toFixed(2)}W`,
-              note: `Ranked #${luckiestMgr.pfRank} in scoring (${luckiestMgr.pfOfficial.toFixed(2)} PF) and walked away ${luckiestMgr.wins}–${luckiestMgr.losses} (#${luckiestMgr.seed} seed).`,
+              note: `Ranked #${luckiestMgr.pfRank} in scoring (${luckiestMgr.pfOfficial.toFixed(2)} PF) and walked away ${formatRecord(luckiestMgr.wins, luckiestMgr.losses, luckiestMgr.ties)} (#${luckiestMgr.seed} seed).`,
             },
           ].map((row, idx) => (
             <motion.div
@@ -421,7 +423,7 @@ export function buildLeagueReelSlides({
               <div className="text-xs text-slate-200">
                 <span className="font-bold text-white">{skidMgr.teamName}</span> dropped{' '}
                 <span className="font-mono-stat font-bold text-[#FF7597]">{skidMgr.longestLossStreak} straight</span>{' '}
-                games on the way to {skidMgr.wins}–{skidMgr.losses}.
+                games on the way to {formatRecord(skidMgr.wins, skidMgr.losses, skidMgr.ties)}.
               </div>
             </div>
           </motion.div>
@@ -443,7 +445,8 @@ export function buildLeagueReelSlides({
                 <span className="font-mono-stat font-bold text-[#00CEB8]">
                   {hotStreakMgr.longestWinStreak} straight wins
                 </span>{' '}
-                and finished #{hotStreakMgr.seed} at {hotStreakMgr.wins}–{hotStreakMgr.losses}.
+                and finished #{hotStreakMgr.seed} at{' '}
+                {formatRecord(hotStreakMgr.wins, hotStreakMgr.losses, hotStreakMgr.ties)}.
               </div>
             </div>
           </motion.div>
@@ -465,11 +468,11 @@ export function buildLeagueReelSlides({
                   <div className="text-xs text-slate-200">
                     <span className="font-bold text-white">{glowUpMgr.teamName}</span> jumped from{' '}
                     <span className="font-mono-stat font-bold text-white">
-                      {glowUpMgr.prevSeason!.wins}–{glowUpMgr.prevSeason!.losses}
+                      {formatRecord(glowUpMgr.prevSeason!.wins, glowUpMgr.prevSeason!.losses, glowUpMgr.prevSeason!.ties)}
                     </span>{' '}
                     in {glowUpMgr.prevSeason!.season} to{' '}
                     <span className="font-mono-stat font-bold text-pink-300">
-                      {glowUpMgr.wins}–{glowUpMgr.losses}
+                      {formatRecord(glowUpMgr.wins, glowUpMgr.losses, glowUpMgr.ties)}
                     </span>
                     .
                   </div>
@@ -480,7 +483,8 @@ export function buildLeagueReelSlides({
                   <div className="text-xs text-slate-200">
                     <span className="font-bold text-white">{highWkMgr.teamName}</span> erupted for{' '}
                     <span className="font-mono-stat font-bold text-pink-300">{highWkMgr.bestWeek.pts.toFixed(2)}</span>{' '}
-                    against {highWkMgr.bestWeek.oppName} in Week {highWkMgr.bestWeek.week}.
+                    {highWkMgr.bestWeek.isBye ? 'on a bye' : `against ${highWkMgr.bestWeek.oppName}`} in Week{' '}
+                    {highWkMgr.bestWeek.week}.
                   </div>
                 </>
               )}
@@ -538,7 +542,7 @@ export function buildLeagueReelSlides({
                           <Avatar src={m.avatar} alt={m.teamName} size="sm" />
                           <span className="flex-1 truncate font-display font-bold leading-tight">{m.teamName}</span>
                           <b className="font-mono-stat text-sm">
-                            {m.wins}–{m.losses}
+                            {formatRecord(m.wins, m.losses, m.ties)}
                           </b>
                         </div>
                       ))}
@@ -551,7 +555,7 @@ export function buildLeagueReelSlides({
                     <Avatar src={m.avatar} alt={m.teamName} size="xs" />
                     <span className="flex-1 truncate font-display text-sm font-bold">{m.teamName}</span>
                     <b className="font-mono-stat text-xs">
-                      {m.wins}–{m.losses}
+                      {formatRecord(m.wins, m.losses, m.ties)}
                     </b>
                   </div>
                 ))}
@@ -564,7 +568,7 @@ export function buildLeagueReelSlides({
           >
             {byeSeeds.length > 0
               ? `${byeSeeds.map((b) => `#${b.seed} ${b.teamName}`).join(' and ')} earned first-round byes.`
-              : `Top seed ${managers[0].teamName} enters at ${managers[0].wins}–${managers[0].losses} with ${managers[0].pfOfficial.toFixed(2)} points.`}
+              : `Top seed ${managers[0].teamName} enters at ${formatRecord(managers[0].wins, managers[0].losses, managers[0].ties)} with ${managers[0].pfOfficial.toFixed(2)} points.`}
           </motion.p>
         </div>
       ),
@@ -617,7 +621,7 @@ export function buildLeagueReelSlides({
               <div className="min-w-0 flex-1">
                 <div className="truncate font-display text-xs font-extrabold text-white">{m.teamName}</div>
                 <div className="truncate font-mono-stat text-[10px] text-slate-400">
-                  {m.wins}–{m.losses} • @{m.displayName}
+                  {formatRecord(m.wins, m.losses, m.ties)} • @{m.displayName}
                 </div>
               </div>
             </button>

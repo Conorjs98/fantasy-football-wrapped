@@ -53,6 +53,7 @@ function MedianSlideShell({
   subline,
   listTitle,
   listTitleColor,
+  colHeader = 'Record · Med',
   rows,
   quote,
   ctaLabel,
@@ -66,6 +67,7 @@ function MedianSlideShell({
   subline?: string;
   listTitle: string;
   listTitleColor: string;
+  colHeader?: string;
   rows: MedianStanding[];
   quote: string;
   ctaLabel: string;
@@ -103,7 +105,7 @@ function MedianSlideShell({
           style={{ color: listTitleColor }}
         >
           <span>{listTitle}</span>
-          <span>Record · Med</span>
+          <span>{colHeader}</span>
         </div>
         {rows.slice(0, 8).map((row, idx) => {
           const highlightClass =
@@ -168,34 +170,53 @@ export function leagueMedianSlides(dataset: LeagueDataset, onOpenMedianRankings:
   const report = computeLeagueMedian(dataset);
   const { league } = dataset;
   const {
+    standings,
     playoffTeams,
     outsideTeams,
     bottomTeams,
     knockedIn,
     knockedOut,
     samePlayoffField,
+    biggestRiser,
     biggestFaller,
     totalGames,
     mode,
   } = report;
 
   const removing = mode === 'remove-median';
+  const noPlayoffs = league.playoffTeams === 0;
+  const colHeader = removing ? 'H2H · Med' : 'Record · Med';
   const firstIn = knockedIn[0];
   const firstOut = knockedOut[0];
+  const hasSwap = Boolean(firstIn && firstOut);
+  const topTeam = standings[0];
   const cellarLast = bottomTeams[bottomTeams.length - 1];
   const half = Math.floor(league.numTeams / 2);
 
-  const playoffHeadline = samePlayoffField
-    ? `Same ${league.playoffTeams} teams. Different seeds.`
-    : `${firstIn.manager.teamName} gets in. ${firstOut.manager.teamName} gets bounced.`;
+  const playoffHeadline = noPlayoffs
+    ? topTeam && topTeam.manager.seed !== 1
+      ? `${topTeam.manager.teamName} takes #1.`
+      : 'Same #1. Shifted table.'
+    : samePlayoffField || !hasSwap
+      ? `Same ${league.playoffTeams} teams. Different seeds.`
+      : `${firstIn.manager.teamName} gets in. ${firstOut.manager.teamName} gets bounced.`;
 
-  const playoffQuote = samePlayoffField
-    ? removing
-      ? `Even if you dropped the weekly league median game, the exact same ${league.playoffTeams} teams still make the bracket.`
-      : `Even with an extra weekly game against the median, the same ${league.playoffTeams} managers make the playoffs. Only the seeds shift.`
-    : `${firstIn.manager.teamName} jumps from #${firstIn.manager.seed} to #${firstIn.medianSeed} (${formatRecord(firstIn.combinedWins, firstIn.combinedLosses, firstIn.combinedTies)}), while ${firstOut.manager.teamName} falls from #${firstOut.manager.seed} to #${firstOut.medianSeed}.`;
+  const noPlayoffsQuote =
+    biggestRiser.seedDelta > 0 && biggestFaller.seedDelta < 0
+      ? `${biggestRiser.manager.teamName} climbs ${biggestRiser.seedDelta} ${biggestRiser.seedDelta === 1 ? 'spot' : 'spots'} to #${biggestRiser.medianSeed} (${formatRecord(biggestRiser.combinedWins, biggestRiser.combinedLosses, biggestRiser.combinedTies)}), while ${biggestFaller.manager.teamName} drops ${Math.abs(biggestFaller.seedDelta)} to #${biggestFaller.medianSeed}.`
+      : `Every team holds the same rank under ${removing ? 'head-to-head only' : 'league median'} scoring.`;
 
-  const bottomQuote = `${biggestFaller.manager.teamName} went ${formatRecord(biggestFaller.manager.h2hWins, biggestFaller.manager.h2hLosses, biggestFaller.manager.h2hTies)} head-to-head and ${formatRecord(biggestFaller.medianWins, biggestFaller.medianLosses, biggestFaller.medianTies)} against the median${biggestFaller.seedDelta < 0 ? `, dropping ${Math.abs(biggestFaller.seedDelta)} spots` : ''}. ${cellarLast.manager.teamName} finishes ${formatRecord(cellarLast.combinedWins, cellarLast.combinedLosses, cellarLast.combinedTies)}.`;
+  const playoffQuote = noPlayoffs
+    ? noPlayoffsQuote
+    : samePlayoffField || !hasSwap
+      ? removing
+        ? `Even if you dropped the weekly league median game, the exact same ${league.playoffTeams} teams still make the bracket.`
+        : `Even with an extra weekly game against the median, the same ${league.playoffTeams} managers make the playoffs. Only the seeds shift.`
+      : `${firstIn.manager.teamName} jumps from #${firstIn.manager.seed} to #${firstIn.medianSeed} (${formatRecord(firstIn.combinedWins, firstIn.combinedLosses, firstIn.combinedTies)}), while ${firstOut.manager.teamName} falls from #${firstOut.manager.seed} to #${firstOut.medianSeed}.`;
+
+  const bottomQuote = cellarLast
+    ? `${biggestFaller.manager.teamName} went ${formatRecord(biggestFaller.manager.h2hWins, biggestFaller.manager.h2hLosses, biggestFaller.manager.h2hTies)} head-to-head and ${formatRecord(biggestFaller.medianWins, biggestFaller.medianLosses, biggestFaller.medianTies)} against the median${biggestFaller.seedDelta < 0 ? `, dropping ${Math.abs(biggestFaller.seedDelta)} spots` : ''}. ${cellarLast.manager.teamName} finishes ${formatRecord(cellarLast.combinedWins, cellarLast.combinedLosses, cellarLast.combinedTies)}.`
+    : '';
 
   return [
     {
@@ -214,9 +235,10 @@ export function leagueMedianSlides(dataset: LeagueDataset, onOpenMedianRankings:
               ? 'Removing your weekly median game leaves pure head-to-head matchups.'
               : `Top ${half} scores each week earn an extra win.${league.capabilities.hasDivisions ? ' Division winners keep their byes.' : ''}`
           }
-          listTitle={`Playoff bracket (Top ${league.playoffTeams})`}
+          listTitle={noPlayoffs ? 'Updated standings' : `Playoff bracket (Top ${league.playoffTeams})`}
           listTitleColor="#2ce6c3"
-          rows={playoffTeams}
+          colHeader={colHeader}
+          rows={noPlayoffs ? standings.slice(0, 8) : playoffTeams}
           quote={playoffQuote}
           ctaLabel={`See all ${league.numTeams} ${removing ? 'H2H-only' : 'League Median'} rankings`}
           ctaClassName="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#00CEB8] py-2.5 font-display text-xs font-extrabold text-[#0B1120] transition active:scale-[0.98]"
@@ -228,7 +250,7 @@ export function leagueMedianSlides(dataset: LeagueDataset, onOpenMedianRankings:
       ? [
           {
             id: 'median-bottom',
-            label: 'MEDIAN FALLOUT',
+            label: removing ? 'H2H FALLOUT' : 'MEDIAN FALLOUT',
             durationMs: 19000,
             ambientColor: pink,
             render: () => (
@@ -239,6 +261,7 @@ export function leagueMedianSlides(dataset: LeagueDataset, onOpenMedianRankings:
                 headline={samePlayoffField ? 'The bottom of the board.' : 'Knocked out. And the cellar.'}
                 listTitle={`Outside looking in (#${league.playoffTeams + 1}–#${league.numTeams})`}
                 listTitleColor="#ff839a"
+                colHeader={colHeader}
                 rows={outsideTeams}
                 quote={bottomQuote}
                 ctaLabel={`See all ${league.numTeams} rankings`}
@@ -268,7 +291,28 @@ export function LeagueMedianTable({
   return (
     <div className="flex flex-col gap-2">
       <div className="rounded-xl border border-[#00CEB8]/25 bg-[#00CEB8]/10 px-3.5 py-2.5 text-xs leading-relaxed text-slate-200">
-        {report.samePlayoffField ? (
+        {league.playoffTeams === 0 ? (
+          report.biggestRiser.seedDelta > 0 && report.biggestFaller.seedDelta < 0 ? (
+            <>
+              <strong className="text-[#2ce6c3]">
+                {report.standings[0] && report.standings[0].manager.seed !== 1
+                  ? `${report.standings[0].manager.teamName} takes #1.`
+                  : 'Same #1. Shifted table.'}
+              </strong>{' '}
+              <strong className="text-white">{report.biggestRiser.manager.teamName}</strong> moves from #
+              {report.biggestRiser.manager.seed} to #{report.biggestRiser.medianSeed}.{' '}
+              <strong className="text-white">{report.biggestFaller.manager.teamName}</strong> drops from #
+              {report.biggestFaller.manager.seed} to #{report.biggestFaller.medianSeed}.
+            </>
+          ) : (
+            <>
+              <strong className="text-[#2ce6c3]">Same standings order.</strong>{' '}
+              {removing
+                ? 'Dropping the weekly median game keeps every team in the same spot.'
+                : 'Adding a weekly game against the league median keeps every team in the same spot.'}
+            </>
+          )
+        ) : report.samePlayoffField || !report.knockedIn[0] || !report.knockedOut[0] ? (
           <>
             <strong className="text-[#2ce6c3]">Same {league.playoffTeams} playoff teams.</strong>{' '}
             {removing
@@ -291,7 +335,7 @@ export function LeagueMedianTable({
       <div className="flex flex-col gap-1.5">
         {report.standings.map((row, idx) => (
           <div key={row.manager.rosterId}>
-            {idx === league.playoffTeams && (
+            {idx === league.playoffTeams && league.playoffTeams > 0 && (
               <div className="my-2 flex items-center gap-2 px-1">
                 <div className="h-px flex-1 bg-[#FF5A79]/40" />
                 <span className="font-mono-stat text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#FF7597]">
