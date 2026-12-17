@@ -1,5 +1,5 @@
 {
-  "install": "npm ci --no-audit --no-fund",
+  "install": "npm ci --no-audit --no-fund && bash .agents/install-pstack.sh",
   "terminals": [
     {
       "name": "dev",

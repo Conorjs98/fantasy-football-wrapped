@@ -5,3 +5,4 @@ dist/
 .env
 .env.*
 *.tsbuildinfo
+.agents/plugins/pstack/
