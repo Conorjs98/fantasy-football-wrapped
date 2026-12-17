@@ -905,8 +905,8 @@ export function buildManagerSlides({
             <div className="mt-2.5 flex items-center gap-3">
               <Avatar src={manager.mvp.photo} alt={manager.mvp.name} size="md" ringColor="#00CEB8" />
               <div className="min-w-0">
-                <div className="font-display-wide truncate text-2xl text-white">{manager.mvp.name}</div>
-                <div className="mt-0.5 font-mono-stat text-[11px] text-[#9EB3D6]">
+                <div className="font-display-wide text-[21px] leading-tight text-white">{manager.mvp.name}</div>
+                <div className="mt-1 font-mono-stat text-[11px] text-[#9EB3D6]">
                   {manager.mvp.points} PTS · {manager.mvp.games} STARTS ({manager.mvp.ppg} PPG)
                 </div>
               </div>

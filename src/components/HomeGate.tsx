@@ -379,9 +379,9 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
                   </div>
                 ))}
               </div>
-              <div className="mt-4 flex items-center justify-between border-t-2 border-[#243556] pt-3 text-xs font-bold text-[#B5C6E0]">
-                <span>All-Play · Schedule Luck · Coaching IQ</span>
-                <span className="rounded bg-[#00CEB8] px-2 py-0.5 font-mono-stat text-[10px] font-extrabold text-[#0B1221]">
+              <div className="mt-4 flex items-center justify-between gap-2 border-t-2 border-[#243556] pt-3 text-xs font-bold text-[#B5C6E0]">
+                <span className="truncate">All-Play · Schedule Luck · Coaching IQ</span>
+                <span className="shrink-0 whitespace-nowrap rounded bg-[#00CEB8] px-2 py-0.5 font-mono-stat text-[10px] font-extrabold text-[#0B1221]">
                   4 CARD STYLES
                 </span>
               </div>

@@ -147,7 +147,7 @@ export function CustomCopyModal({
             type="button"
             disabled={!pasted.trim()}
             onClick={handleImport}
-            className="flex-1 rounded-full border-2 border-[#0B1221] bg-[#0B1221] py-2.5 font-display text-xs font-black uppercase text-[#00CEB8] transition hover:brightness-110 disabled:opacity-40"
+            className="flex-1 rounded-full border-2 border-[#0B1221] bg-[#0B1221] py-2.5 font-display text-xs font-black uppercase text-[#00CEB8] transition hover:brightness-110 disabled:cursor-not-allowed disabled:border-[#0B1221]/25 disabled:bg-[#0B1221]/12 disabled:text-[#0B1221]/50"
           >
             Apply custom copy
           </button>

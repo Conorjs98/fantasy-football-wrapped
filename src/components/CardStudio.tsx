@@ -17,6 +17,15 @@ function formatRec(m: { wins: number; losses: number; ties?: number }) {
   return m.ties ? `${m.wins}-${m.losses}-${m.ties}` : `${m.wins}-${m.losses}`;
 }
 
+function shortLastName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/);
+  const suffixes = new Set(['jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv', 'v']);
+  while (parts.length > 1 && suffixes.has(parts[parts.length - 1].toLowerCase())) {
+    parts.pop();
+  }
+  return parts[parts.length - 1] || fullName;
+}
+
 export function StudioCardPreview({
   manager,
   dataset,
@@ -101,28 +110,28 @@ export function StudioCardPreview({
             style={{ backgroundColor: t.t1 }}
           >
             <div className="font-mono-stat text-[8.5px] font-bold opacity-75">POINTS FOR</div>
-            <div className="font-display-wide mt-0.5 text-[22px]">{manager.pfOfficial.toFixed(1)}</div>
+            <div className="font-display-wide mt-0.5 whitespace-nowrap text-[21px]">{manager.pfOfficial.toFixed(1)}</div>
           </div>
           <div
             className="rounded-[12px] border-2 border-[#0B1221] p-2.5 text-[#0B1221]"
             style={{ backgroundColor: t.t2 }}
           >
             <div className="font-mono-stat text-[8.5px] font-bold opacity-75">RECORD</div>
-            <div className="font-display-wide mt-0.5 text-[22px]">{rec}</div>
+            <div className="font-display-wide mt-0.5 whitespace-nowrap text-[21px]">{rec}</div>
           </div>
           <div
             className="rounded-[12px] border-2 border-[#0B1221] p-2.5 text-[#0B1221]"
             style={{ backgroundColor: t.t3 }}
           >
             <div className="font-mono-stat text-[8.5px] font-bold opacity-75">LUCK INDEX</div>
-            <div className="font-display-wide mt-0.5 text-[20px]">{luckStr}</div>
+            <div className="font-display-wide mt-0.5 whitespace-nowrap text-[20px]">{luckStr}</div>
           </div>
           <div
             className="rounded-[12px] border-2 border-[#0B1221] p-2.5 text-[#0B1221]"
             style={{ backgroundColor: t.t4 }}
           >
             <div className="font-mono-stat text-[8.5px] font-bold opacity-75">{fourthLabel}</div>
-            <div className="font-display-wide mt-0.5 text-[20px]">{fourthVal}</div>
+            <div className="font-display-wide mt-0.5 whitespace-nowrap text-[20px]">{fourthVal}</div>
           </div>
         </div>
 
@@ -130,7 +139,7 @@ export function StudioCardPreview({
 
         <div className="flex items-center justify-between gap-2 border-t border-current/15 pt-2 font-mono-stat text-[9.5px]">
           <span className="truncate font-extrabold uppercase">{manager.copy.archetype}</span>
-          <span className="shrink-0 opacity-65">MVP: {manager.mvp.name.split(' ').slice(-1)[0]}</span>
+          <span className="shrink-0 opacity-65">MVP: {shortLastName(manager.mvp.name)}</span>
         </div>
       </div>
     );
@@ -147,7 +156,7 @@ export function StudioCardPreview({
             {league.name} · {league.season}
           </span>
           <span
-            className="shrink-0 rounded-full bg-[#0B1221] px-2 py-0.5 font-mono-stat text-[9.5px] font-extrabold"
+            className="shrink-0 whitespace-nowrap rounded-full bg-[#0B1221] px-2 py-0.5 font-mono-stat text-[9.5px] font-extrabold"
             style={{ color: t.bg }}
           >
             {rec}
@@ -164,7 +173,7 @@ export function StudioCardPreview({
             </div>
             {topPlayers.map((p, i) => (
               <div key={p.id} className="truncate text-[11.5px] font-bold leading-snug">
-                {i + 1}. {p.name.split(' ').slice(-1)[0]}{' '}
+                {i + 1}. {shortLastName(p.name)}{' '}
                 <span className="font-mono-stat text-[9.5px] opacity-75">{p.points}</span>
               </div>
             ))}
@@ -174,7 +183,7 @@ export function StudioCardPreview({
               TOTAL POINTS
             </div>
             <div className="font-display-wide text-3xl leading-none">{manager.pfOfficial.toFixed(0)}</div>
-            <div className="mt-1 font-mono-stat text-[9.5px] font-extrabold">LUCK {luckStr}</div>
+            <div className="mt-1 whitespace-nowrap font-mono-stat text-[9.5px] font-extrabold">LUCK {luckStr}</div>
           </div>
         </div>
       </div>
@@ -209,8 +218,8 @@ export function StudioCardPreview({
               className="rounded-[10px] border px-2 py-1.5"
               style={{ backgroundColor: t.boxBg, borderColor: t.border }}
             >
-              <div className="font-mono-stat text-[8px] font-bold opacity-65">{k}</div>
-              <div className="font-display mt-0.5 text-sm font-black">{v}</div>
+              <div className="truncate font-mono-stat text-[8px] font-bold opacity-65">{k}</div>
+              <div className="font-display mt-0.5 whitespace-nowrap text-[12.5px] font-black">{v}</div>
             </div>
           ))}
         </div>
@@ -236,7 +245,7 @@ export function StudioCardPreview({
           <Avatar src={manager.avatar} alt={manager.teamName} size="xs" ringColor={t.accent} />
           <div className="truncate font-display text-sm font-black">{manager.teamName}</div>
         </div>
-        <span className="shrink-0 font-mono-stat text-[9.5px] font-extrabold uppercase" style={{ color: t.accent }}>
+        <span className="max-w-[44%] truncate font-mono-stat text-[9px] font-extrabold uppercase" style={{ color: t.accent }}>
           {manager.copy.archetype}
         </span>
       </div>
@@ -245,19 +254,22 @@ export function StudioCardPreview({
         {ogTiles.map(([k, v]) => (
           <div
             key={k}
-            className="rounded-[10px] border p-2"
+            className="rounded-[10px] border px-1.5 py-2"
             style={{ backgroundColor: t.card, borderColor: t.border }}
           >
-            <div className="font-mono-stat text-[8px] font-bold opacity-65">{k}</div>
-            <div className="font-display mt-0.5 text-sm font-black" style={{ color: k === 'LUCK' ? t.accent : t.fg }}>
+            <div className="truncate font-mono-stat text-[7.5px] font-bold opacity-65">{k}</div>
+            <div
+              className="font-display mt-0.5 whitespace-nowrap text-[12.5px] font-black"
+              style={{ color: k === 'LUCK' ? t.accent : t.fg }}
+            >
               {v}
             </div>
           </div>
         ))}
       </div>
-      <div className="mt-2.5 flex justify-between font-mono-stat text-[9px] font-bold uppercase opacity-65">
+      <div className="mt-2.5 flex justify-between gap-2 font-mono-stat text-[9px] font-bold uppercase opacity-65">
         <span className="truncate">MVP: {manager.mvp.name}</span>
-        <span className="shrink-0">BEST WK: {manager.bestWeek.pts.toFixed(1)}</span>
+        <span className="shrink-0 whitespace-nowrap">BEST WK: {manager.bestWeek.pts.toFixed(1)}</span>
       </div>
     </div>
   );
