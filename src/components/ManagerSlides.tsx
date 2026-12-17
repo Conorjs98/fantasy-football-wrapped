@@ -438,15 +438,18 @@ export function buildManagerSlides({
   const featuredSuperlatives = league.superlatives.slice(0, 4);
   const maxWeekPts = Math.max(...manager.weeks.map((w) => w.pts), 1);
 
-  const seasonTop = league.season.slice(0, 2);
-  const seasonBot = league.season.slice(2);
+  const seedTag = manager.inPlayoffs
+    ? manager.hasBye
+      ? `SEED #${manager.seed} · BYE`
+      : `SEED #${manager.seed} · PLAYOFFS`
+    : `SEED #${manager.seed} · OUT`;
 
   const slides: StorySlideConfig[] = [
-    // SLIDE 1: FULL-BLEED SLEEPER MINT COVER
+    // SLIDE 1: FULL-BLEED SLEEPER MINT STADIUM SCOREBOARD COVER
     {
       id: `cover-${manager.rosterId}`,
-      label: `${league.season}`,
-      durationMs: 7000,
+      label: `${league.season} FINAL`,
+      durationMs: 7500,
       lightChrome: true,
       ambientColor: '#00CEB8',
       portalColor: '#00CEB8',
@@ -454,44 +457,79 @@ export function buildManagerSlides({
         <div className="relative flex h-full w-full flex-col justify-between px-6 pb-10 text-[#0B1221]">
           <KineticBackground variant="mint-solid" />
 
-          <div className="relative z-10 my-auto text-center">
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="font-display-wide text-[124px] leading-[0.82] tracking-[-0.06em]"
-            >
-              {seasonTop}
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.12, duration: 0.4 }}
-              className="font-display-wide text-[124px] leading-[0.82] tracking-[-0.06em]"
-            >
-              {seasonBot}
-            </motion.div>
-          </div>
-
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.25 }}
+            transition={{ duration: 0.4 }}
+            className="relative z-10 mt-2"
+          >
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1221] px-3 py-1 font-mono-stat text-[10px] font-extrabold uppercase tracking-wider text-[#00CEB8]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#00CEB8]" />
+              {league.season} FINAL BOX SCORE
+            </div>
+            <h1 className="font-display-wide mt-3 text-[34px] leading-[0.95] text-[#0B1221]">
+              {manager.teamName}
+            </h1>
+            <div className="mt-1.5 truncate font-mono-stat text-[10.5px] font-bold uppercase tracking-wider text-[#0B1221]/70">
+              {league.name} · @{manager.displayName}
+            </div>
+          </motion.div>
+
+          {/* Stadium Scoreboard Module */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ delay: 0.14, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 my-auto"
+          >
+            <div
+              className="rounded-[22px] border-2 border-[#0B1221] bg-[#0B1221] p-5 text-white"
+              style={{ boxShadow: '6px 6px 0 rgba(11,18,33,0.28)' }}
+            >
+              <div className="flex items-center justify-between border-b border-[#20304F] pb-2.5 font-mono-stat text-[9.5px] font-bold uppercase tracking-wider text-[#00CEB8]">
+                <span>{league.weeksCovered.toUpperCase()}</span>
+                <span>{seedTag}</span>
+              </div>
+
+              <div className="py-5 text-center">
+                <div className="font-display-wide text-[78px] leading-none tracking-tight text-white">
+                  {manager.wins}
+                  <span className="text-[#00CEB8]">-</span>
+                  {manager.losses}
+                  {manager.ties ? (
+                    <>
+                      <span className="text-[#00CEB8]">-</span>
+                      {manager.ties}
+                    </>
+                  ) : null}
+                </div>
+                <div className="mt-2.5 font-mono-stat text-[10.5px] font-bold uppercase tracking-wider text-[#9EB3D6]">
+                  {manager.pfOfficial.toFixed(1)} PTS FOR · #{manager.pfRank} OF {league.numTeams}
+                </div>
+              </div>
+
+              <div className="flex gap-1 border-t border-[#20304F] pt-3" aria-label="Season weekly results">
+                {manager.weeks.map((wk) => (
+                  <div
+                    key={wk.week}
+                    className="h-3 flex-1 rounded-[3px]"
+                    style={{
+                      backgroundColor: wk.tied ? '#CBD5E1' : wk.won ? '#00CEB8' : '#FF5A79',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.28 }}
             className="relative z-10"
           >
-            <div className="mb-3 grid w-36 grid-cols-7 gap-1">
-              {manager.weeks.slice(0, 14).map((wk) => (
-                <div
-                  key={wk.week}
-                  className="h-3 rounded-[3px]"
-                  style={{
-                    backgroundColor: wk.won ? '#0B1221' : 'rgba(11,18,33,0.22)',
-                  }}
-                />
-              ))}
-            </div>
             <div className="font-display-wide text-2xl leading-tight">
-              Your Sleeper receipts are ready.
+              Your {league.season} season tape is ready.
             </div>
           </motion.div>
         </div>

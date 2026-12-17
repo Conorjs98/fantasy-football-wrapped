@@ -343,45 +343,48 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
           )}
         </motion.div>
 
-        {/* Right Editorial Artwork: Sleeper W/L Matrix + Tilted 2026 Sticker */}
+        {/* Right Editorial Artwork: Broadcast Scorebug + Weekly Receipt Matrix */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.5 }}
           className="relative mt-2 lg:col-span-5 lg:mt-0"
         >
-          <div className="sleeper-card relative rounded-[22px] p-5 pt-6">
-            <div className="mb-3 flex items-center gap-2 pr-20 font-mono-stat text-[11px] font-bold uppercase tracking-wider">
-              <span className="text-white">WEEKLY RECEIPT MATRIX</span>
-              <span className="text-[#00CEB8]">· W1-14</span>
-            </div>
-            <div className="grid grid-cols-7 gap-2">
-              {SAMPLE_WEEKS.map((wk) => (
-                <div
-                  key={wk.w}
-                  className="flex aspect-square flex-col items-center justify-center rounded-[10px] border-2 border-[#0B1221]"
-                  style={{
-                    backgroundColor: wk.won ? (wk.big ? '#00CEB8' : '#18A999') : '#233454',
-                    color: wk.won ? '#0B1221' : '#9EB3D6',
-                  }}
-                >
-                  <span className="font-mono-stat text-[9px] font-bold opacity-80">W{wk.w}</span>
-                  <span className="font-display text-xs font-black">{wk.won ? 'W' : 'L'}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 flex items-center justify-between border-t-2 border-[#243556] pt-3 text-xs font-bold text-[#B5C6E0]">
-              <span>All-Play · Schedule Luck · Coaching IQ</span>
-              <span className="rounded bg-[#00CEB8] px-2 py-0.5 font-mono-stat text-[10px] font-extrabold text-[#0B1221]">
-                4 CARD STYLES
-              </span>
+          <div className="sleeper-card overflow-hidden rounded-[22px]">
+            <div className="flex items-center justify-between gap-2 border-b-2 border-[#26395E] bg-[#080E1A] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 rounded bg-[#00CEB8] px-2 py-0.5 font-mono-stat text-[10px] font-extrabold uppercase text-[#0B1221]">
+                  {SEASON} FINAL
+                </span>
+                <span className="truncate font-mono-stat text-[10.5px] font-bold uppercase tracking-wider text-white">
+                  WEEKLY RECEIPT MATRIX
+                </span>
+              </div>
+              <span className="shrink-0 font-mono-stat text-[10px] font-bold uppercase text-[#00CEB8]">W1-W14</span>
             </div>
 
-            <div
-              className="font-display-wide absolute -right-2 -top-5 rotate-6 rounded-2xl border-2 border-[#0B1221] bg-[#00CEB8] px-4 py-2 text-2xl text-[#0B1221] sm:-right-4"
-              style={{ boxShadow: '4px 4px 0 #040812' }}
-            >
-              {SEASON}
+            <div className="p-5">
+              <div className="grid grid-cols-7 gap-2">
+                {SAMPLE_WEEKS.map((wk) => (
+                  <div
+                    key={wk.w}
+                    className="flex aspect-square flex-col items-center justify-center rounded-[10px] border-2 border-[#0B1221]"
+                    style={{
+                      backgroundColor: wk.won ? (wk.big ? '#00CEB8' : '#18A999') : '#233454',
+                      color: wk.won ? '#0B1221' : '#9EB3D6',
+                    }}
+                  >
+                    <span className="font-mono-stat text-[9px] font-bold opacity-80">W{wk.w}</span>
+                    <span className="font-display text-xs font-black">{wk.won ? 'W' : 'L'}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t-2 border-[#243556] pt-3 text-xs font-bold text-[#B5C6E0]">
+                <span>All-Play · Schedule Luck · Coaching IQ</span>
+                <span className="rounded bg-[#00CEB8] px-2 py-0.5 font-mono-stat text-[10px] font-extrabold text-[#0B1221]">
+                  4 CARD STYLES
+                </span>
+              </div>
             </div>
           </div>
         </motion.div>
