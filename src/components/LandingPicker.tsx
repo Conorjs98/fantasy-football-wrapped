@@ -183,8 +183,25 @@ export function LandingPicker({
             {[
               ['TOTAL POINTS', Math.round(league.totals.totalPoints).toLocaleString(), `${league.numWeeks} weeks`, '#00CEB8'],
               ['ROSTER MOVES', String(league.totals.totalMoves), `${league.numTeams} managers`, '#38BDF8'],
-              ['COMPLETED TRADES', String(league.totals.totalTrades), 'Full replays ready', '#A78BFA'],
-              ['REJECTED WAIVERS', String(league.totals.totalFailedWaivers), 'Outbid receipts', '#FFD166'],
+              [
+                'COMPLETED TRADES',
+                String(league.totals.totalTrades),
+                league.totals.totalTrades > 0 ? 'Full replays ready' : 'Quiet trade block',
+                '#A78BFA',
+              ],
+              league.capabilities.isBestBall && league.totals.totalFailedWaivers === 0
+                ? [
+                    'AVG SCORE',
+                    (league.totals.totalPoints / Math.max(1, league.numTeams * league.numWeeks)).toFixed(1),
+                    'League weekly avg',
+                    '#FFD166',
+                  ]
+                : [
+                    'REJECTED WAIVERS',
+                    String(league.totals.totalFailedWaivers),
+                    league.capabilities.hasFaab ? 'Outbid receipts' : 'Missed waiver claims',
+                    '#FFD166',
+                  ],
             ].map(([k, v, sub, bg]) => (
               <div key={k} className="sleeper-ink-card rounded-[18px] p-4" style={{ backgroundColor: bg }}>
                 <div className="font-mono-stat text-[9.5px] font-bold uppercase opacity-75">{k}</div>
@@ -274,7 +291,7 @@ export function LandingPicker({
                       key={w.week}
                       className="h-2 flex-1 rounded-[2px]"
                       style={{
-                        backgroundColor: w.tied ? '#94A3B8' : w.won ? '#00CEB8' : '#FF5A79',
+                        backgroundColor: w.isBye ? '#475569' : w.tied ? '#94A3B8' : w.won ? '#00CEB8' : '#FF5A79',
                       }}
                     />
                   ))}

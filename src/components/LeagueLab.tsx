@@ -6,13 +6,13 @@ import { KineticBackground } from './KineticBackground';
 import { LeagueMedianTable } from './LeagueMedian';
 import type { LeagueDataset, ManagerData as Team } from '../types';
 import type { StorySlideConfig } from './StoryEngine';
+import { formatRecord } from '../utils/leagueMedian';
 
 const mint = '#2ce6c3';
 const pink = '#ff7894';
 
 const strength = (t: Team) => t.allPlayWins + t.allPlayTies / 2;
-const allPlayRecord = (t: Team) =>
-  [t.allPlayWins, t.allPlayLosses, ...(t.allPlayTies ? [t.allPlayTies] : [])].join('–');
+const allPlayRecord = (t: Team) => formatRecord(t.allPlayWins, t.allPlayLosses, t.allPlayTies);
 
 function Side({ m, label, value, color }: { m: Team; label: string; value: string; color: string }) {
   return (
@@ -325,7 +325,7 @@ export function LeagueSpread({
                   </span>
                 </div>
                 <span className="font-mono-stat text-slate-600">
-                  {m.wins}–{m.losses}
+                  {formatRecord(m.wins, m.losses, m.ties)}
                 </span>
                 <strong className="font-mono-stat">{allPlayRecord(m)}</strong>
               </motion.div>
@@ -338,7 +338,7 @@ export function LeagueSpread({
         <p className="text-sm font-medium leading-snug">
           {biggestDivergence.teamName} finished{' '}
           <strong>
-            {biggestDivergence.wins}–{biggestDivergence.losses}
+            {formatRecord(biggestDivergence.wins, biggestDivergence.losses, biggestDivergence.ties)}
           </strong>{' '}
           while going <strong>{allPlayRecord(biggestDivergence)}</strong> against the full league (#
           {rank(biggestDivergence)} all-play).

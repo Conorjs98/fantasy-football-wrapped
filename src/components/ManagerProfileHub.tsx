@@ -58,11 +58,14 @@ export function ManagerProfileHub({
     : `${manager.allPlayWins}-${manager.allPlayLosses}`;
   const luckStr = `${manager.luckDelta >= 0 ? '+' : ''}${manager.luckDelta.toFixed(2)}W`;
   const ppg = (manager.pfOfficial / Math.max(1, manager.weeks.length)).toFixed(1);
-  const seedBadge = manager.inPlayoffs
-    ? manager.hasBye
-      ? `#${manager.seed} SEED · FIRST-ROUND BYE`
-      : `#${manager.seed} SEED · PLAYOFFS`
-    : `#${manager.seed} SEED · MISSED PLAYOFFS`;
+  const seedBadge =
+    league.playoffTeams === 0
+      ? `#${manager.seed} STANDINGS`
+      : manager.inPlayoffs
+        ? manager.hasBye
+          ? `#${manager.seed} SEED · FIRST-ROUND BYE`
+          : `#${manager.seed} SEED · PLAYOFFS`
+        : `#${manager.seed} SEED · MISSED PLAYOFFS`;
 
   const profileUrl = `${window.location.origin}${window.location.pathname}?league=${league.id}&team=${manager.slug}&view=profile`;
   const xShareText = encodeURIComponent(
@@ -112,8 +115,14 @@ export function ManagerProfileHub({
     ['All-Play Record', `${apRec} (${manager.expectedWins.toFixed(1)} expected wins)`],
     ['Total Points For', `${manager.pfOfficial.toFixed(2)} pts (${ppg} PPG, #${manager.pfRank} of ${league.numTeams})`],
     ['Points Against', `${manager.paOfficial.toFixed(2)} pts (#${manager.paRank} toughest schedule)`],
-    ['Best Week', `Week ${manager.bestWeek.week} · ${manager.bestWeek.pts.toFixed(2)} pts vs ${manager.bestWeek.oppTeam}`],
-    ['Worst Week', `Week ${manager.worstWeek.week} · ${manager.worstWeek.pts.toFixed(2)} pts vs ${manager.worstWeek.oppTeam}`],
+    [
+      'Best Week',
+      `Week ${manager.bestWeek.week} · ${manager.bestWeek.pts.toFixed(2)} pts${manager.bestWeek.isBye ? ' · Bye week' : ` vs ${manager.bestWeek.oppTeam}`}`,
+    ],
+    [
+      'Worst Week',
+      `Week ${manager.worstWeek.week} · ${manager.worstWeek.pts.toFixed(2)} pts${manager.worstWeek.isBye ? ' · Bye week' : ` vs ${manager.worstWeek.oppTeam}`}`,
+    ],
     ...(!league.capabilities.isBestBall
       ? ([
           [
@@ -373,7 +382,9 @@ export function ManagerProfileHub({
                   <div>
                     <div className="font-display text-sm font-black uppercase">Schedule Multiverse</div>
                     <div className="mt-0.5 text-xs font-semibold text-[#0B1221]/70">
-                      Swap {manager.teamName}&apos;s schedule or starters.
+                      {league.capabilities.isBestBall
+                        ? "Borrow any opponent's schedule."
+                        : `Swap ${manager.teamName}'s schedule or starters.`}
                     </div>
                   </div>
                   <Shuffle className="h-5 w-5 shrink-0" />

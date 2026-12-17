@@ -5,6 +5,7 @@ import { Avatar } from './Avatar';
 import { AnimatedNumber } from './AnimatedNumber';
 import { AwardHeader, Medal } from './Medal';
 import type { StorySlideConfig } from './StoryEngine';
+import { formatRecord } from '../utils/leagueMedian';
 
 type Entry = { name: string; detail: string; photo: string | null; value: number | string };
 
@@ -156,20 +157,20 @@ export function recordSlides(bundle: WrappedBundle): StorySlideConfig[] {
   const scores = teams.flatMap((team) => team.weeks.map((w) => ({ ...w, team })));
   const highest = [...scores].sort((a, b) => b.pts - a.pts);
   const games = scores
-    .filter((w) => w.won)
+    .filter((w) => !w.isBye && w.won)
     .map((w) => ({ ...w, margin: Math.round((w.pts - w.oppPts) * 100) / 100 }))
     .sort((a, b) => a.margin - b.margin);
 
   const lineup = (w: (typeof scores)[number]): Entry => ({
     name: w.team.teamName,
-    detail: `Week ${w.week} · vs ${w.oppName}`,
+    detail: w.isBye ? `Week ${w.week} · Bye week` : `Week ${w.week} · vs ${w.oppName}`,
     photo: w.team.avatar,
     value: w.pts,
   });
 
   const result = (w: (typeof games)[number], loss = false): Entry => {
-    const opponent = teams.find((t) => t.rosterId === w.oppRosterId) || teams.find((t) => t.displayName === w.oppName)!;
-    const subject = loss ? opponent : w.team;
+    const opponent = teams.find((t) => t.rosterId === w.oppRosterId) || teams.find((t) => t.displayName === w.oppName);
+    const subject = loss && opponent ? opponent : w.team;
     return {
       name: subject.teamName,
       photo: subject.avatar,
@@ -334,14 +335,16 @@ export function recordSlides(bundle: WrappedBundle): StorySlideConfig[] {
 export function seasonSlides(bundle: WrappedBundle): StorySlideConfig[] {
   const { dataset, injuries, draft, recordStories } = bundle;
   const teams = dataset.managers;
-  const byRecord = [...teams].sort((a, b) => b.wins - a.wins || b.pfOfficial - a.pfOfficial);
+  const byRecord = [...teams].sort(
+    (a, b) => b.wins + b.ties * 0.5 - (a.wins + a.ties * 0.5) || b.pfOfficial - a.pfOfficial
+  );
   const period = 'Final standings';
   const club = (id: number) => teams.find((m) => m.rosterId === id)!;
   const finish = (m: ManagerData): Entry => ({
     name: m.teamName,
     detail: `@${m.displayName} · ${m.pfOfficial.toFixed(2)} pts`,
     photo: m.avatar,
-    value: m.ties ? `${m.wins}–${m.losses}–${m.ties}` : `${m.wins}–${m.losses}`,
+    value: formatRecord(m.wins, m.losses, m.ties),
   });
 
   const slides: StorySlideConfig[] = [];

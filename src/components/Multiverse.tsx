@@ -6,32 +6,45 @@ import type { StorySlideConfig } from './StoryEngine';
 import { personalRanking } from './TradeDesk';
 import { Avatar } from './Avatar';
 import { KineticBackground } from './KineticBackground';
+import { formatRecord } from '../utils/leagueMedian';
 
-type Game = { score: number; opponent: number; rival: string };
+type Game = { week: number; score: number; opponent: number; rival: string; isBye?: boolean };
 type Mode = 'Schedule' | 'Lineup' | 'Undo trade';
 type Scenario = { kept?: string; label: string; description: string; original: Game[]; alternate: Game[]; note: string };
 
-const result = (game: Game) => Math.sign(Math.round(game.score * 100) - Math.round(game.opponent * 100));
-const wins = (games: Game[]) => games.filter((g) => result(g) > 0).length;
+const result = (game: Game) =>
+  game.isBye ? 0 : Math.sign(Math.round(game.score * 100) - Math.round(game.opponent * 100));
+const played = (games: Game[]) => games.filter((g) => !g.isBye);
+const wins = (games: Game[]) => played(games).filter((g) => result(g) > 0).length;
 const difference = (s: Scenario) => wins(s.alternate) - wins(s.original);
 
 function record(games: Game[]) {
-  const w = wins(games);
-  const ties = games.filter((g) => !result(g)).length;
-  return [w, games.length - w - ties, ...(ties ? [ties] : [])].join('–');
+  const active = played(games);
+  const w = wins(active);
+  const ties = active.filter((g) => result(g) === 0).length;
+  return formatRecord(w, active.length - w - ties, ties);
 }
 
 export function scenarios(team: Team, bundle: WrappedBundle): Record<Mode, Scenario[]> {
   const teams = bundle.dataset.managers;
-  const original = team.weeks.map((w) => ({ score: w.pts, opponent: w.oppPts, rival: w.oppTeam }));
+  const original: Game[] = team.weeks.map((w) => ({
+    week: w.week,
+    score: w.pts,
+    opponent: w.oppPts,
+    rival: w.oppTeam,
+    isBye: w.isBye,
+  }));
   const schedules = teams
     .filter((m) => m !== team)
     .map((other) => {
-      const alternate = other.weeks.map((w, i) =>
-        w.oppRosterId === team.rosterId
-          ? original[i]
-          : { score: original[i].score, opponent: w.oppPts, rival: w.oppTeam }
-      );
+      const alternate = team.weeks.map((tw, i) => {
+        const ow = other.weeks.find((w) => w.week === tw.week) ?? other.weeks[i];
+        if (!ow || ow.oppRosterId === team.rosterId) return original[i];
+        if (ow.isBye) {
+          return { week: tw.week, score: original[i].score, opponent: 0, rival: 'Bye week', isBye: true };
+        }
+        return { week: tw.week, score: original[i].score, opponent: ow.oppPts, rival: ow.oppTeam, isBye: false };
+      });
       return {
         label: other.teamName,
         original,
@@ -46,8 +59,10 @@ export function scenarios(team: Team, bundle: WrappedBundle): Record<Mode, Scena
   if (!bundle.dataset.league.capabilities.isBestBall) {
     const teamChanges = bundle.highlights.changes[team.rosterId] || [];
     for (const change of teamChanges) {
-      const alternate = original.map((g, i) => (i + 1 === change.week ? { ...g, score: change.score } : g));
-      const margin = change.score - original[change.week - 1].opponent;
+      const idx = team.weeks.findIndex((w) => w.week === change.week);
+      if (idx === -1) continue;
+      const alternate = original.map((g, i) => (i === idx ? { ...g, score: change.score } : g));
+      const margin = change.score - original[idx].opponent;
       lineups.push({
         label: `Week ${change.week} · ${change.incoming}`,
         original,
@@ -68,12 +83,16 @@ export function scenarios(team: Team, bundle: WrappedBundle): Record<Mode, Scena
   }
 
   const undone = personalRanking(bundle.trades, team.rosterId)
+    .filter((t) => {
+      const side = t.sides.find((s) => s.id === team.rosterId);
+      return Boolean(side && side.rows.length > 0 && t.sides.some((s) => s !== side));
+    })
     .map((t) => {
       const side = t.sides.find((s) => s.id === team.rosterId)!;
       const other = t.sides.find((s) => s !== side)!;
       const games = (key: 'before' | 'after') =>
-        original.map((game, i) => {
-          const replay = side.rows.find((r) => r.week === i + 1);
+        original.map((game) => {
+          const replay = side.rows.find((r) => r.week === game.week);
           return replay ? { ...game, score: replay[key] } : game;
         });
       return {
@@ -94,13 +113,21 @@ function focusWeek(s: Scenario) {
   const gap = (i: number) => {
     const a = s.original[i];
     const b = s.alternate[i];
+    if (a.isBye && b.isBye) return -1;
+    if (a.isBye !== b.isBye) return 1000 + (result(b) > 0 ? 500 : 0);
     const flip = result(b) - result(a);
     return Math.abs(flip) * 1000 + (flip > 0 ? 500 : 0) + Math.abs(b.score - b.opponent - (a.score - a.opponent));
   };
   return s.alternate.reduce((best, _, i) => (gap(i) > gap(best) ? i : best), 0);
 }
 
-function Simulator({ options }: { options: Record<Mode, Scenario[]> }) {
+function Simulator({
+  options,
+  hasLeagueMedian,
+}: {
+  options: Record<Mode, Scenario[]>;
+  hasLeagueMedian: boolean;
+}) {
   const [mode, setMode] = useState<Mode>('Schedule');
   const [index, pick] = useState(0);
   const [week, selectWeek] = useState<number>();
@@ -114,7 +141,7 @@ function Simulator({ options }: { options: Record<Mode, Scenario[]> }) {
   const schedules = mode === 'Schedule';
   const color = changed > 0 ? '#42edd2' : changed < 0 ? '#ff90aa' : '#91cbff';
   const choices = (Object.keys(options) as Mode[]).filter((k) => options[k].length > 0);
-  const before = trade ? 'With trade' : 'Actual';
+  const before = trade ? 'With trade' : hasLeagueMedian ? 'Actual (H2H)' : 'Actual';
   const after = trade ? 'No trade' : 'What if';
 
   function choose(i: number) {
@@ -201,28 +228,34 @@ function Simulator({ options }: { options: Record<Mode, Scenario[]> }) {
         <div className="my-3 grid grid-cols-7 gap-1">
           {alternate.map((g, i) => (
             <button
-              key={i}
-              aria-label={`Compare week ${i + 1}`}
+              key={g.week}
+              aria-label={`Compare week ${g.week}`}
               aria-pressed={i === focus}
               onClick={() => selectWeek(i)}
-              className="flex h-10 items-center justify-center gap-1 rounded-lg text-[12px] font-black text-[#102036] ring-white aria-pressed:ring-2"
+              className="flex h-10 items-center justify-center gap-0.5 rounded-lg text-[12px] font-black ring-white aria-pressed:ring-2"
               style={{
-                backgroundColor: result(g) === 0 ? '#d1d8ed' : result(g) > 0 ? '#43e6c8' : '#ff849d',
-                opacity: i === focus || result(original[i]) !== result(g) ? 1 : 0.6,
+                backgroundColor: g.isBye ? '#475569' : result(g) === 0 ? '#d1d8ed' : result(g) > 0 ? '#43e6c8' : '#ff849d',
+                color: g.isBye ? '#e2e8f0' : '#102036',
+                opacity:
+                  i === focus || original[i].isBye !== g.isBye || (!g.isBye && result(original[i]) !== result(g))
+                    ? 1
+                    : 0.6,
               }}
             >
-              <span className="text-[10px] font-medium">{i + 1}</span>
-              {['L', 'T', 'W'][1 + result(g)]}
+              <span className="text-[10px] font-medium">{g.week}</span>
+              {g.isBye ? <span className="text-[9px] font-extrabold">BYE</span> : ['L', 'T', 'W'][1 + result(g)]}
             </button>
           ))}
         </div>
-        <div className="mb-1 font-mono-stat text-[10px] uppercase text-sky-200">Week {focus + 1} • You vs. opponent</div>
+        <div className="mb-1 font-mono-stat text-[10px] uppercase text-sky-200">
+          Week {alternate[focus].week} • You vs. opponent
+        </div>
         {[original[focus], alternate[focus]].map((g, i) => (
           <div key={i} className="flex items-center gap-2 border-t border-white/10 py-1.5 text-xs">
-            <b className="w-16 shrink-0">{i ? after : before}</b>
-            <span className="min-w-0 flex-1 leading-tight text-slate-300">{g.rival}</span>
+            <b className="w-24 shrink-0">{i ? after : before}</b>
+            <span className="min-w-0 flex-1 leading-tight text-slate-300">{g.isBye ? 'Bye week' : g.rival}</span>
             <b className="font-mono-stat text-[11px]">
-              {g.score.toFixed(2)} – {g.opponent.toFixed(2)}
+              {g.isBye ? `${g.score.toFixed(2)} · BYE` : `${g.score.toFixed(2)} – ${g.opponent.toFixed(2)}`}
             </b>
           </div>
         ))}
@@ -245,6 +278,7 @@ export function Multiverse({
 }) {
   const teams = bundle.dataset.managers;
   const team = teams.find((m) => m.rosterId === activeId);
+  const hasLeagueMedian = bundle.dataset.league.capabilities.hasLeagueMedian;
   return (
     <div className="relative min-h-[100dvh] bg-[#0b172b] text-white">
       <div className="pointer-events-none fixed inset-0">
@@ -261,7 +295,14 @@ export function Multiverse({
             The Multiverse
           </div>
         </div>
-        <h1 className="headline mb-4">{team ? 'Run it back.' : 'Whose season would you change?'}</h1>
+        <h1 className={`headline ${hasLeagueMedian ? 'mb-1.5' : 'mb-4'}`}>
+          {team ? 'Run it back.' : 'Whose season would you change?'}
+        </h1>
+        {hasLeagueMedian && (
+          <p className="mb-4 text-xs leading-snug text-slate-300">
+            Replays weekly head-to-head matchups only (excludes weekly median games).
+          </p>
+        )}
         {team ? (
           <>
             <label className="sleeper-card relative mb-4 flex items-center gap-3 rounded-2xl px-4 py-3 focus-within:ring-2 focus-within:ring-sky-200">
@@ -269,7 +310,7 @@ export function Multiverse({
               <span className="min-w-0 flex-1">
                 <span className="block font-display text-lg font-bold leading-tight">{team.teamName}</span>
                 <span className="text-xs text-slate-300">
-                  Actual H2H {team.h2hWins}–{team.h2hLosses} · Switch team
+                  Actual H2H {formatRecord(team.h2hWins, team.h2hLosses, team.h2hTies)} · Switch team
                 </span>
               </span>
               <ChevronDown size={18} />
@@ -286,7 +327,7 @@ export function Multiverse({
                 ))}
               </select>
             </label>
-            <Simulator key={team.slug} options={scenarios(team, bundle)} />
+            <Simulator key={team.slug} options={scenarios(team, bundle)} hasLeagueMedian={hasLeagueMedian} />
           </>
         ) : (
           <div className="grid grid-cols-2 gap-2.5">
@@ -319,13 +360,13 @@ function scheduleMoment(scenario: Scenario): Moment {
     changed.sort(
       (a, b) => Math.abs(original[b].opponent - alternate[b].opponent) - Math.abs(original[a].opponent - alternate[a].opponent)
     )[0] ?? 0;
-  const outcome = (g: Game) => (result(g) > 0 ? 'a win' : result(g) < 0 ? 'a loss' : 'a tie');
-  let story = `Your ${original[swing].score.toFixed(2)} in Week ${swing + 1} goes from ${outcome(original[swing])} to ${outcome(alternate[swing])}.`;
+  const outcome = (g: Game) => (g.isBye ? 'a bye' : result(g) > 0 ? 'a win' : result(g) < 0 ? 'a loss' : 'a tie');
+  let story = `Your ${original[swing].score.toFixed(2)} in Week ${original[swing].week} goes from ${outcome(original[swing])} to ${outcome(alternate[swing])}.`;
   let run = 0;
   let longest = 0;
   let end = 0;
   for (const [i, g] of alternate.entries()) {
-    run = result(g) === direction ? run + 1 : 0;
+    run = !g.isBye && result(g) === direction ? run + 1 : 0;
     if (run > longest) {
       longest = run;
       end = i;
@@ -337,7 +378,7 @@ function scheduleMoment(scenario: Scenario): Moment {
     story =
       start === 0
         ? `Same scores, but you ${verb} your first ${longest} games.`
-        : `You ${verb} ${longest} straight in Weeks ${start + 1}–${end + 1}.`;
+        : `You ${verb} ${longest} straight in Weeks ${alternate[start].week}–${alternate[end].week}.`;
   }
   const owner = scenario.label;
   const suffix = owner.endsWith('s') ? "'" : "'s";
@@ -374,7 +415,7 @@ function highlights(team: Team, bundle: WrappedBundle): Moment[] {
         title: perfect ? 'Pick every starter perfectly' : lineup.description.replace(/\.$/, ''),
         story: perfect
           ? `With hindsight, the bench rescues ${swing === 1 ? 'one loss' : `${swing} losses`}.`
-          : `Week ${i + 1} flips from a ${(g.opponent - actual[i].score).toFixed(2)} loss to a ${(g.score - g.opponent).toFixed(2)} win.`,
+          : `Week ${g.week} flips from a ${(g.opponent - actual[i].score).toFixed(2)} loss to a ${(g.score - g.opponent).toFixed(2)} win.`,
       });
     }
   }
@@ -382,7 +423,7 @@ function highlights(team: Team, bundle: WrappedBundle): Moment[] {
   const trade = options['Undo trade'].find(
     (s) =>
       difference(s) !== 0 &&
-      s.original.every((game, i) => result(game) === result(actual[i])) &&
+      s.original.every((game, i) => Boolean(game.isBye) === Boolean(actual[i].isBye) && result(game) === result(actual[i])) &&
       newEnding(s)
   );
   if (trade) {
@@ -391,7 +432,7 @@ function highlights(team: Team, bundle: WrappedBundle): Moment[] {
       type: 'Undo trade',
       scenario: trade,
       title: `Keep ${trade.kept}`,
-      story: `With optimal lineups, Week ${i + 1} against ${trade.original[i].rival} becomes a ${result(trade.alternate[i]) > 0 ? 'win' : 'loss'}.`,
+      story: `With optimal lineups, Week ${trade.original[i].week} against ${trade.original[i].rival} becomes a ${result(trade.alternate[i]) > 0 ? 'win' : 'loss'}.`,
     });
   } else if (other && newEnding(other)) {
     picks.push(scheduleMoment(other));
@@ -406,7 +447,7 @@ function highlights(team: Team, bundle: WrappedBundle): Moment[] {
 export function scheduleScene(team: Team, bundle: WrappedBundle): StorySlideConfig | null {
   const moments = highlights(team, bundle);
   if (!moments.length) return null;
-  const actual = team.h2hTies ? `${team.h2hWins}–${team.h2hLosses}–${team.h2hTies}` : `${team.h2hWins}–${team.h2hLosses}`;
+  const actual = formatRecord(team.h2hWins, team.h2hLosses, team.h2hTies);
   const { league } = bundle.dataset;
   return {
     id: 'schedule',
@@ -441,6 +482,11 @@ export function scheduleScene(team: Team, bundle: WrappedBundle): StorySlideConf
             You went {actual}.<br />
             <span className="text-[#50e9ce]">What if...</span>
           </h2>
+          {league.capabilities.hasLeagueMedian && (
+            <p className="mt-1.5 text-xs leading-snug text-slate-300">
+              Replays weekly head-to-head matchups only (excludes weekly median games).
+            </p>
+          )}
         </div>
         <div className="relative grid gap-3">
           {moments.map(({ type, scenario, title, story }, i) => {
