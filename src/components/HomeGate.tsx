@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ChevronRight, Hash, Loader2, Search, User } from 'lucide-react';
 import {
   checkLeagueSupported,
   extractLeagueId,
   getUserLeagues,
+  loadMetaRef,
   lookupUser,
   sleeperAvatarUrl,
   type SleeperLeague,
@@ -19,7 +20,8 @@ interface HomeGateProps {
   onSelectLeague: (leagueId: string) => void;
 }
 
-const SEASON = '2026';
+const DEFAULT_SEASONS = ['2026', '2025'];
+const DEFAULT_SEASON = '2026';
 
 const SAMPLE_WEEKS = [
   { w: 1, won: true, big: false },
@@ -62,7 +64,7 @@ function leagueFormatTags(lg: SleeperLeague): string[] {
   return tags;
 }
 
-function SleeperStoryLoader({ step, query }: { step: string; query: string }) {
+function SleeperStoryLoader({ step, query, season }: { step: string; query: string; season: string }) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -77,7 +79,7 @@ function SleeperStoryLoader({ step, query }: { step: string; query: string }) {
       <div className="flex h-[min(700px,92dvh)] w-[min(365px,94vw)] flex-col justify-between rounded-[30px] border-2 border-[#26395E] bg-[#0B1221] p-6 shadow-[8px_8px_0_#040812]">
         <div className="flex items-center justify-between font-mono-stat text-[10px] font-bold uppercase tracking-[0.14em] text-[#8FA5CA]">
           <span>SLEEPER API SYNC</span>
-          <span>SEASON {SEASON}</span>
+          <span>SEASON {season}</span>
         </div>
 
         <div className="my-auto">
@@ -110,7 +112,7 @@ function SleeperStoryLoader({ step, query }: { step: string; query: string }) {
           <div className="mb-2 flex items-center justify-between font-mono-stat text-[11px] font-bold uppercase tracking-wider">
             <span className="flex items-center gap-1.5 text-[#00CEB8]">
               <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#00CEB8]" />
-              FETCHING {SEASON} · {pct}%
+              FETCHING {season} · {pct}%
             </span>
             {query.trim() && <span className="max-w-[120px] truncate text-[#8FA5CA]">{query.trim()}</span>}
           </div>
@@ -134,11 +136,63 @@ function SleeperStoryLoader({ step, query }: { step: string; query: string }) {
 }
 
 export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) {
+  const [seasons, setSeasons] = useState<string[]>(DEFAULT_SEASONS);
+  const [season, setSeason] = useState<string>(DEFAULT_SEASON);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [foundUser, setFoundUser] = useState<SleeperUser | null>(null);
   const [leagues, setLeagues] = useState<SleeperLeague[]>([]);
+  const userPickedSeasonRef = useRef(false);
+  const searchReqRef = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    loadMetaRef().then((meta) => {
+      if (!active || !meta) return;
+      const nextSeasons =
+        Array.isArray(meta.seasons) && meta.seasons.length > 0 ? meta.seasons : DEFAULT_SEASONS;
+      setSeasons(nextSeasons);
+      if (!userPickedSeasonRef.current) {
+        const preferred = meta.currentSeason || DEFAULT_SEASON;
+        setSeason(nextSeasons.includes(preferred) ? preferred : nextSeasons[0] || DEFAULT_SEASON);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function fetchLeaguesForUser(user: SleeperUser, targetSeason: string, reqId: number) {
+    try {
+      const list = await getUserLeagues(user.user_id, targetSeason);
+      if (reqId !== searchReqRef.current) return;
+      setLeagues(list);
+      if (!list.length) {
+        setSearchError(`No ${targetSeason} NFL leagues found for @${user.display_name}.`);
+      }
+    } catch {
+      if (reqId !== searchReqRef.current) return;
+      setLeagues([]);
+      setSearchError('Could not reach Sleeper right now. Check your connection and try again.');
+    } finally {
+      if (reqId === searchReqRef.current) {
+        setSearching(false);
+      }
+    }
+  }
+
+  function handleSeasonChange(nextSeason: string) {
+    if (nextSeason === season) return;
+    userPickedSeasonRef.current = true;
+    setSeason(nextSeason);
+    if (foundUser) {
+      const reqId = ++searchReqRef.current;
+      setSearchError(null);
+      setSearching(true);
+      void fetchLeaguesForUser(foundUser, nextSeason, reqId);
+    }
+  }
 
   async function runSearch() {
     const trimmed = query.trim();
@@ -151,33 +205,33 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
       return;
     }
 
+    const reqId = ++searchReqRef.current;
     setSearching(true);
     try {
       const user = await lookupUser(trimmed);
+      if (reqId !== searchReqRef.current) return;
       if (!user) {
         setFoundUser(null);
         setLeagues([]);
         setSearchError(`No Sleeper account found for "${trimmed}". Try your exact username or paste a League ID.`);
+        setSearching(false);
         return;
       }
       setFoundUser(user);
-      const list = await getUserLeagues(user.user_id, SEASON);
-      setLeagues(list);
-      if (!list.length) {
-        setSearchError(`No ${SEASON} NFL leagues found for @${user.display_name}.`);
-      }
+      await fetchLeaguesForUser(user, season, reqId);
     } catch {
+      if (reqId !== searchReqRef.current) return;
       setSearchError('Could not reach Sleeper right now. Check your connection and try again.');
-    } finally {
       setSearching(false);
     }
   }
 
   if (loadingStep) {
-    return <SleeperStoryLoader step={loadingStep} query={query} />;
+    return <SleeperStoryLoader step={loadingStep} query={query} season={season} />;
   }
 
   const isLeagueIdInput = Boolean(extractLeagueId(query));
+  const otherSeasons = seasons.filter((yr) => yr !== season);
 
   return (
     <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#0B1221] text-[#F4F7FC]">
@@ -188,16 +242,38 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
       </div>
 
       {/* Top Nav */}
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 pt-5 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#0B1221] bg-[#00CEB8] text-[#0B1221]">
+      <header className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 pt-5 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#0B1221] bg-[#00CEB8] text-[#0B1221]">
             <WrappedBrandMark className="h-4 w-4" />
           </span>
-          <span className="font-display-wide text-sm uppercase tracking-tight text-white">FANTASY WRAPPED</span>
+          <span className="truncate font-display-wide text-sm uppercase tracking-tight text-white">FANTASY WRAPPED</span>
         </div>
-        <span className="rounded-full border border-[#00CEB8] bg-[#00CEB8]/15 px-3 py-1 font-mono-stat text-[10px] font-bold uppercase tracking-wider text-[#00CEB8]">
-          SLEEPER {SEASON}
-        </span>
+        <div
+          role="group"
+          aria-label="Select Sleeper season"
+          className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#26395E] bg-[#141F35] p-1"
+        >
+          <span className="hidden pl-2 pr-1 font-mono-stat text-[10px] font-bold uppercase tracking-wider text-[#8FA5CA] sm:inline">
+            SEASON
+          </span>
+          {seasons.map((yr) => {
+            const active = yr === season;
+            return (
+              <button
+                key={yr}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSeasonChange(yr)}
+                className={`rounded-full px-2.5 py-1 font-mono-stat text-[10px] font-bold uppercase tracking-wider transition ${
+                  active ? 'bg-[#00CEB8] text-[#0B1221]' : 'text-[#8FA5CA] hover:text-white'
+                }`}
+              >
+                {yr}
+              </button>
+            );
+          })}
+        </div>
       </header>
 
       {/* 2-Column Sleeper Editorial Hero */}
@@ -260,7 +336,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
                 </>
               ) : isLeagueIdInput ? (
                 <>
-                  Unwrap {SEASON}
+                  Unwrap
                   <ArrowRight className="h-4 w-4" />
                 </>
               ) : (
@@ -275,70 +351,110 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
           {(error || searchError) && (
             <div
               role="alert"
-              className="mt-4 max-w-xl rounded-2xl border-2 border-[#FF5A79] bg-[#241020] px-4 py-3 text-sm font-semibold leading-snug text-[#FFD5DF]"
+              className="mt-4 flex max-w-xl flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-[#FF5A79] bg-[#241020] px-4 py-3 text-sm font-semibold leading-snug text-[#FFD5DF]"
               style={{ boxShadow: '3px 3px 0 #040812' }}
             >
-              {error || searchError}
+              <span>{error || searchError}</span>
+              {!error && foundUser && !searching && leagues.length === 0 && otherSeasons.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {otherSeasons.map((yr) => (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => handleSeasonChange(yr)}
+                      className="rounded-full border border-[#00CEB8] bg-[#00CEB8]/15 px-3 py-1 font-mono-stat text-[10.5px] font-bold uppercase tracking-wider text-[#00CEB8] transition hover:bg-[#00CEB8] hover:text-[#0B1221]"
+                    >
+                      Check {yr}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {foundUser && leagues.length > 0 && (
+          {foundUser && (searching || leagues.length > 0) && (
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               className="mt-7 max-w-xl"
             >
-              <div className="mb-3 flex items-center justify-between px-0.5">
-                <div className="flex items-center gap-2">
+              <div className="mb-3 flex items-center justify-between gap-2 px-0.5">
+                <div className="flex min-w-0 items-center gap-2">
                   <Avatar src={sleeperAvatarUrl(foundUser.avatar)} alt={foundUser.display_name} size="xs" />
-                  <span className="font-mono-stat text-[11px] font-bold uppercase tracking-[0.14em] text-[#C9D8F0]">
-                    @{foundUser.display_name} · {SEASON}
+                  <span className="truncate font-mono-stat text-[11px] font-bold uppercase tracking-[0.14em] text-[#C9D8F0]">
+                    @{foundUser.display_name} · {season}
                   </span>
                 </div>
-                <span className="font-mono-stat text-[10px] font-bold text-[#00CEB8]">{leagues.length} LEAGUES</span>
+                {searching ? (
+                  <span className="flex shrink-0 items-center gap-1.5 font-mono-stat text-[10px] font-bold text-[#00CEB8]">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    LOADING {season}
+                  </span>
+                ) : (
+                  <span className="shrink-0 font-mono-stat text-[10px] font-bold text-[#00CEB8]">
+                    {leagues.length} {leagues.length === 1 ? 'LEAGUE' : 'LEAGUES'}
+                  </span>
+                )}
               </div>
 
-              <div className="flex flex-col gap-2.5">
-                {leagues.map((lg) => {
-                  const blockedReason = checkLeagueSupported(lg);
-                  const tags = leagueFormatTags(lg);
-                  return (
-                    <button
-                      key={lg.league_id}
-                      type="button"
-                      disabled={Boolean(blockedReason)}
-                      onClick={() => onSelectLeague(lg.league_id)}
-                      className={`sleeper-card-solid flex w-full items-center gap-3.5 rounded-[18px] p-3.5 text-left transition ${
-                        blockedReason
-                          ? 'cursor-not-allowed opacity-55'
-                          : 'hover:-translate-y-0.5 hover:border-[#00CEB8] active:scale-[0.99]'
-                      }`}
+              {searching ? (
+                <div className="flex flex-col gap-2.5">
+                  {[0, 1].map((idx) => (
+                    <div
+                      key={idx}
+                      className="sleeper-card-solid flex h-[74px] w-full animate-pulse items-center gap-3.5 rounded-[18px] p-3.5"
                     >
-                      <Avatar
-                        src={sleeperAvatarUrl(lg.avatar)}
-                        alt={lg.name}
-                        size="sm"
-                        ringColor={blockedReason ? undefined : '#00CEB8'}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-display text-base font-black text-white">{lg.name}</div>
-                        <div className="mt-1 flex flex-wrap gap-1.5">
-                          {tags.map((t) => (
-                            <span
-                              key={t}
-                              className="rounded-md border border-[#26395E] bg-[#0B1221] px-1.5 py-0.5 font-mono-stat text-[9.5px] font-bold text-[#B5C6E0]"
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                        {blockedReason && <div className="mt-1 text-[11px] text-[#FF7597]">{blockedReason}</div>}
+                      <div className="h-10 w-10 shrink-0 rounded-full bg-[#1E2E4D]" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3.5 w-2/5 rounded bg-[#1E2E4D]" />
+                        <div className="h-2.5 w-3/5 rounded bg-[#1A2844]" />
                       </div>
-                      {!blockedReason && <ChevronRight className="h-5 w-5 shrink-0 text-[#00CEB8]" />}
-                    </button>
-                  );
-                })}
-              </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {leagues.map((lg) => {
+                    const blockedReason = checkLeagueSupported(lg);
+                    const tags = leagueFormatTags(lg);
+                    return (
+                      <button
+                        key={lg.league_id}
+                        type="button"
+                        disabled={Boolean(blockedReason)}
+                        onClick={() => onSelectLeague(lg.league_id)}
+                        className={`sleeper-card-solid flex w-full items-center gap-3.5 rounded-[18px] p-3.5 text-left transition ${
+                          blockedReason
+                            ? 'cursor-not-allowed opacity-55'
+                            : 'hover:-translate-y-0.5 hover:border-[#00CEB8] active:scale-[0.99]'
+                        }`}
+                      >
+                        <Avatar
+                          src={sleeperAvatarUrl(lg.avatar)}
+                          alt={lg.name}
+                          size="sm"
+                          ringColor={blockedReason ? undefined : '#00CEB8'}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-display text-base font-black text-white">{lg.name}</div>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {tags.map((t) => (
+                              <span
+                                key={t}
+                                className="rounded-md border border-[#26395E] bg-[#0B1221] px-1.5 py-0.5 font-mono-stat text-[9.5px] font-bold text-[#B5C6E0]"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                          {blockedReason && <div className="mt-1 text-[11px] text-[#FF7597]">{blockedReason}</div>}
+                        </div>
+                        {!blockedReason && <ChevronRight className="h-5 w-5 shrink-0 text-[#00CEB8]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </motion.div>
           )}
         </motion.div>
@@ -354,7 +470,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
             <div className="flex items-center justify-between gap-2 border-b-2 border-[#26395E] bg-[#080E1A] px-4 py-3">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="shrink-0 rounded bg-[#00CEB8] px-2 py-0.5 font-mono-stat text-[10px] font-extrabold uppercase text-[#0B1221]">
-                  {SEASON} FINAL
+                  {season} FINAL
                 </span>
                 <span className="truncate font-mono-stat text-[10.5px] font-bold uppercase tracking-wider text-white">
                   WEEKLY RECEIPT MATRIX
