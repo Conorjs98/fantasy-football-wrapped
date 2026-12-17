@@ -546,16 +546,21 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
       archetypeDesc = `Finished ${recStr(m)} (#${m.seed} ${hasPlayoffs ? 'seed' : 'overall'}) with ${fmt2(m.pfOfficial)} points${!capabilities.isBestBall ? `, ${m.coachingEff.toFixed(1)}% lineup efficiency,` : ''} and ${m.luckDelta >= 0 ? '+' : ''}${m.luckDelta.toFixed(2)} wins of schedule luck.`;
     }
 
-    // Finale stakes
-    const closingSuffix = hasPlayoffs
-      ? m.hasBye
-        ? ' Enjoy the first-round bye.'
-        : m.inPlayoffs
-          ? ' You are in the playoff bracket.'
-          : ' Better luck next draft.'
-      : m.seed === 1
+    const closingSuffix = !hasPlayoffs
+      ? m.seed === 1
         ? ' You took the regular-season crown.'
-        : '';
+        : ''
+      : league.playoffPhase === 'upcoming'
+        ? m.hasBye
+          ? ' Enjoy the first-round bye.'
+          : m.inPlayoffs
+            ? ' You are in the playoff bracket.'
+            : ' Better luck next draft.'
+        : m.hasBye
+          ? ' That earned a first-round bye.'
+          : m.inPlayoffs
+            ? ' That clinched a playoff spot.'
+            : ' Missed the playoff cut.';
     const seedLabel = hasPlayoffs ? `the #${m.seed} seed` : `#${m.seed} overall`;
     let finaleStakes: string;
     if (!f.lastWk || f.lastWk.isBye) {

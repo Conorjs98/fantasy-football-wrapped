@@ -511,13 +511,19 @@ export function buildLeagueReelSlides({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="story-kicker text-teal-300">The playoff bracket • Week {league.playoffWeekStart}</div>
+            <div className="story-kicker text-teal-300">
+              {league.playoffPhase === 'complete' ? 'Round 1 bracket' : 'The playoff bracket'} • Week {league.playoffWeekStart}
+            </div>
             <h2 className="headline">
-              {league.playoffTeams} teams left.
+              {league.playoffPhase === 'upcoming'
+                ? `${league.playoffTeams} teams left.`
+                : `${league.playoffTeams} teams made the cut.`}
               {byeSeeds.length > 0 && (
                 <>
                   <br />
-                  {byeSeeds.length} get a week off.
+                  {league.playoffPhase === 'upcoming'
+                    ? `${byeSeeds.length} get a week off.`
+                    : `${byeSeeds.length} earned a first-round bye.`}
                 </>
               )}
             </h2>
@@ -568,7 +574,7 @@ export function buildLeagueReelSlides({
           >
             {byeSeeds.length > 0
               ? `${byeSeeds.map((b) => `#${b.seed} ${b.teamName}`).join(' and ')} earned first-round byes.`
-              : `Top seed ${managers[0].teamName} enters at ${formatRecord(managers[0].wins, managers[0].losses, managers[0].ties)} with ${managers[0].pfOfficial.toFixed(2)} points.`}
+              : `Top seed ${managers[0].teamName} ${league.playoffPhase === 'upcoming' ? 'enters' : 'entered'} at ${formatRecord(managers[0].wins, managers[0].losses, managers[0].ties)} with ${managers[0].pfOfficial.toFixed(2)} points.`}
           </motion.p>
         </div>
       ),

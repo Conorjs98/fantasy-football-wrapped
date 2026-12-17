@@ -207,6 +207,7 @@ export interface LeagueDataset {
     playoffTeams: number;
     playoffByes: number;
     playoffWeekStart: number;
+    playoffPhase: 'none' | 'upcoming' | 'in_progress' | 'complete';
     waiverType: 'faab' | 'rolling' | 'reverse';
     faabBudget: number;
     starterSlots: string[];

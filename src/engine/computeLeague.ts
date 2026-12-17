@@ -563,6 +563,8 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
   const mgrMoves = new Map<number, number>();
   const mgrTrades = new Map<number, number>();
   const mgrFailedWaivers = new Map<number, number>();
+  const mgrFaabUsed = new Map<number, number>();
+  const mgrFaabDelta = new Map<number, number>();
   const mgrPlayerAdds = new Map<number, Map<string, number>>();
   const waiverWinsByRid = new Map<number, { bid: number; week: number; pid: string }[]>();
   const acquiredVia = new Map<number, Map<string, { type: string; week: number; bid: number }>>();
@@ -573,6 +575,8 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     mgrMoves.set(rid, 0);
     mgrTrades.set(rid, 0);
     mgrFailedWaivers.set(rid, 0);
+    mgrFaabUsed.set(rid, 0);
+    mgrFaabDelta.set(rid, 0);
     mgrPlayerAdds.set(rid, new Map());
     waiverWinsByRid.set(rid, []);
     acquiredVia.set(rid, new Map());
@@ -590,7 +594,10 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
           if (rid == null || !baseById.has(rid)) continue;
           mgrMoves.set(rid, mgrMoves.get(rid)! + 1);
           const bid = t.settings?.waiver_bid || 0;
-          if (t.type === 'waiver') totalFaabSpent += bid;
+          if (t.type === 'waiver') {
+            totalFaabSpent += bid;
+            mgrFaabUsed.set(rid, mgrFaabUsed.get(rid)! + bid);
+          }
           for (const pid of Object.keys(t.adds || {})) {
             const pAdds = mgrPlayerAdds.get(rid)!;
             pAdds.set(pid, (pAdds.get(pid) || 0) + 1);
@@ -624,6 +631,12 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
         } else if (t.type === 'trade') {
           for (const rid of t.roster_ids || []) {
             if (baseById.has(rid)) mgrTrades.set(rid, mgrTrades.get(rid)! + 1);
+          }
+          for (const wb of t.waiver_budget || []) {
+            const amt = wb.amount || 0;
+            if (amt <= 0) continue;
+            if (baseById.has(wb.sender)) mgrFaabDelta.set(wb.sender, mgrFaabDelta.get(wb.sender)! - amt);
+            if (baseById.has(wb.receiver)) mgrFaabDelta.set(wb.receiver, mgrFaabDelta.get(wb.receiver)! + amt);
           }
           for (const [pid, rid] of Object.entries(t.adds || {})) {
             if (baseById.has(rid)) acquiredVia.get(rid)!.set(pid, { type: 'trade', week: w, bid: 0 });
@@ -711,6 +724,21 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     winner: g.w,
     loser: g.l,
   }));
+
+  const maxBracketRound = bracketOut.reduce((m, g) => Math.max(m, g.round), 0);
+  const championshipFinished =
+    maxBracketRound > 0 && bracketOut.some((g) => g.round === maxBracketRound && g.winner != null);
+  const lastScoredLeg = league.settings.last_scored_leg || league.settings.leg || 0;
+  const playoffPhase: LeagueDataset['league']['playoffPhase'] =
+    playoffTeams === 0
+      ? 'none'
+      : league.status === 'complete' || championshipFinished
+        ? 'complete'
+        : league.status === 'post_season' ||
+            bracketOut.some((g) => g.winner != null) ||
+            (playoffWeekStart > 0 && lastScoredLeg >= playoffWeekStart)
+          ? 'in_progress'
+          : 'upcoming';
 
   // Build waiver stint analysis (supports FAAB and non-FAAB waivers)
   const waiverClaims: WaiverClaimRecord[] = [];
@@ -1340,9 +1368,18 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     const lastOppId = weeklyOpp.get(rid)!.get(endWeek);
     const lastOpp = lastOppId != null ? baseById.get(lastOppId) : null;
     const seed = seedMap.get(rid)!;
+    const useRegFaab =
+      waiverType === 'faab' &&
+      (totalFaabSpent > 0 || playoffPhase === 'in_progress' || playoffPhase === 'complete');
+    const faabUsed = useRegFaab ? mgrFaabUsed.get(rid)! : t.faabUsed;
+    const faabRemaining = useRegFaab
+      ? Math.max(0, faabBudget + (mgrFaabDelta.get(rid) || 0) - faabUsed)
+      : t.faabRemaining;
 
     return {
       ...t,
+      faabUsed,
+      faabRemaining,
       h2hWins: h2hWins.get(rid)!,
       h2hLosses: h2hLosses.get(rid)!,
       h2hTies: h2hTies.get(rid)!,
@@ -1444,6 +1481,7 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
       playoffTeams,
       playoffByes,
       playoffWeekStart,
+      playoffPhase,
       waiverType,
       faabBudget,
       starterSlots,
