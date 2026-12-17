@@ -547,7 +547,6 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
       b.pfOfficial = sumPf;
       b.paOfficial = sumPa;
     }
-    // If league_average_match is off, reconcile H2H W/L/T against played non-bye regular-season games
     const playedH2hWeeks = weeklyOpp.get(rid)!.size;
     if (
       !hasLeagueMedian &&
@@ -1170,11 +1169,11 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     const apw = allPlayW.get(rid)!;
     const apl = allPlayL.get(rid)!;
     const apt = allPlayT.get(rid)!;
-    // Expected wins scale matches played H2H games (plus weekly median games when league_average_match is active)
-    const baseExpected = round2((apw + apt * 0.5) / Math.max(1, numTeams - 1));
+    const allPlayWinRate = numWeeks > 0 ? (apw + apt * 0.5) / allPlayTotal : 0;
     const playedH2hWeeks = weeklyOpp.get(rid)!.size;
-    const h2hExpected = numWeeks > 0 ? round2(baseExpected * (playedH2hWeeks / numWeeks)) : 0;
-    const expectedWins = hasLeagueMedian ? round2(h2hExpected + baseExpected) : h2hExpected;
+    const h2hExpectedWins = round2(allPlayWinRate * playedH2hWeeks);
+    const medianExpectedWins = hasLeagueMedian ? round2(allPlayWinRate * numWeeks) : 0;
+    const expectedWins = round2(h2hExpectedWins + medianExpectedWins);
     const actualWinVal = t.wins + t.ties * 0.5;
     const luckDelta = round2(actualWinVal - expectedWins);
     const optPf = round2([...weeklyOpt.get(rid)!.values()].reduce((s, v) => s + v, 0));
@@ -1213,7 +1212,6 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     const bestWeek = weeksArr.reduce((a, b) => (b.pts > a.pts ? b : a), weeksArr[0]);
     const worstWeek = weeksArr.reduce((a, b) => (b.pts < a.pts ? b : a), weeksArr[0]);
 
-    // Longest streaks (bye weeks do not break or increment streaks)
     let maxW = 0;
     let maxL = 0;
     let cw = 0;
