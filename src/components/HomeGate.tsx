@@ -229,7 +229,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
             className="mt-7 flex max-w-xl flex-col gap-2.5 sm:flex-row"
           >
             <div
-              className="flex h-14 flex-1 items-center rounded-full border-2 border-[#2A4069] bg-[#141F35] px-5 transition focus-within:border-[#00CEB8]"
+              className="flex h-14 min-h-[56px] flex-1 items-center rounded-full border-2 border-[#2A4069] bg-[#141F35] px-5 transition focus-within:border-[#00CEB8]"
               style={{ boxShadow: '3px 3px 0 #040812' }}
             >
               <span className="mr-2.5 text-[#00CEB8]">
@@ -243,14 +243,14 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                className="w-full bg-transparent text-sm font-bold text-white outline-none placeholder:font-medium placeholder:text-[#7D94BA]"
+                className="h-full w-full bg-transparent text-sm font-bold text-white outline-none placeholder:font-medium placeholder:text-[#7D94BA]"
               />
             </div>
 
             <button
               type="submit"
               disabled={!query.trim() || searching}
-              className="flex h-14 shrink-0 items-center justify-center gap-2 rounded-full border-2 border-[#0B1221] bg-[#00CEB8] px-7 font-display text-sm font-black uppercase tracking-tight text-[#0B1221] transition hover:brightness-105 active:scale-[0.985] disabled:opacity-50"
+              className="flex h-14 min-h-[56px] shrink-0 items-center justify-center gap-2 rounded-full border-2 border-[#0B1221] bg-[#00CEB8] px-7 font-display text-sm font-black uppercase tracking-tight text-[#0B1221] transition hover:brightness-105 active:scale-[0.985] disabled:opacity-50"
               style={{ boxShadow: '3px 3px 0 #040812' }}
             >
               {searching ? (
@@ -348,12 +348,12 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.5 }}
-          className="relative lg:col-span-5"
+          className="relative mt-2 lg:col-span-5 lg:mt-0"
         >
-          <div className="sleeper-card relative rounded-[22px] p-5">
-            <div className="mb-3 flex items-center justify-between font-mono-stat text-[11px] font-bold uppercase tracking-wider">
+          <div className="sleeper-card relative rounded-[22px] p-5 pt-6">
+            <div className="mb-3 flex items-center gap-2 pr-20 font-mono-stat text-[11px] font-bold uppercase tracking-wider">
               <span className="text-white">WEEKLY RECEIPT MATRIX</span>
-              <span className="text-[#00CEB8]">WEEKS 1-14</span>
+              <span className="text-[#00CEB8]">· W1-14</span>
             </div>
             <div className="grid grid-cols-7 gap-2">
               {SAMPLE_WEEKS.map((wk) => (
