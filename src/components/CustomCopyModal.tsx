@@ -81,23 +81,25 @@ export function CustomCopyModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex flex-col gap-3.5 p-4 text-white">
-        <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3.5 p-5 text-[#0B1221]">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles size={18} className="text-[#00CEB8]" />
-            <h2 className="font-display text-lg font-bold">Customize roasts (free BYO AI)</h2>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border-2 border-[#0B1221] bg-[#00CEB8] text-[#0B1221]">
+              <Sparkles size={15} />
+            </span>
+            <h2 className="font-display-wide text-lg text-[#0B1221]">Customize roasts (free BYO AI)</h2>
           </div>
           <button
             type="button"
             aria-label="Close modal"
             onClick={onClose}
-            className="rounded-full bg-white/10 p-2"
+            className="rounded-full border-2 border-[#0B1221]/20 bg-white p-1.5 text-[#0B1221] transition hover:border-[#0B1221]"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        <p className="text-xs leading-relaxed text-slate-300">
+        <p className="text-xs font-semibold leading-relaxed text-[#0B1221]/75">
           Want inside jokes from your league chat? Copy this league&apos;s verified fact sheet, paste it into ChatGPT or
           Claude (add any inside jokes you want), and paste the JSON response back here. Numbers are checked before
           anything appears.
@@ -106,14 +108,17 @@ export function CustomCopyModal({
         <button
           type="button"
           onClick={handleCopyPrompt}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00CEB8] py-3 font-display text-sm font-extrabold text-[#0B1120] transition hover:brightness-105"
+          className="sleeper-ink-card-sm flex w-full items-center justify-center gap-2 rounded-full bg-[#00CEB8] py-3 font-display text-xs font-black uppercase text-[#0B1221] transition hover:brightness-105"
         >
           {copied ? <Check size={16} /> : <Copy size={16} />}
           {copied ? 'Fact sheet prompt copied' : '1. Copy Fact Sheet Prompt'}
         </button>
 
         <div>
-          <label htmlFor="byollm-json" className="mb-1.5 block font-mono-stat text-[10px] uppercase text-slate-400">
+          <label
+            htmlFor="byollm-json"
+            className="mb-1.5 block font-mono-stat text-[10px] font-extrabold uppercase tracking-wider text-[#0B1221]/65"
+          >
             2. Paste ChatGPT / Claude JSON response
           </label>
           <textarea
@@ -122,15 +127,15 @@ export function CustomCopyModal({
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
             placeholder='{"managers": {"1": {"archetype": "...", ...}}}'
-            className="w-full rounded-xl border border-white/15 bg-[#0e1729] p-3 font-mono-stat text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#00CEB8] focus:outline-none"
+            className="w-full rounded-2xl border-2 border-[#0B1221] bg-white p-3 font-mono-stat text-xs font-semibold text-[#0B1221] placeholder:text-[#0B1221]/40 focus:border-[#00A896] focus:outline-none"
           />
         </div>
 
         {status && (
           <p
             role="status"
-            className={`rounded-xl px-3 py-2 text-xs font-semibold ${
-              status.kind === 'ok' ? 'bg-[#00CEB8]/15 text-[#2ce6c3]' : 'bg-[#FF5A79]/15 text-[#ff8aa1]'
+            className={`rounded-xl border-2 border-[#0B1221] px-3 py-2 text-xs font-bold ${
+              status.kind === 'ok' ? 'bg-[#00CEB8]/25 text-[#05473F]' : 'bg-[#FF5A79]/25 text-[#6E0E24]'
             }`}
           >
             {status.msg}
@@ -142,7 +147,7 @@ export function CustomCopyModal({
             type="button"
             disabled={!pasted.trim()}
             onClick={handleImport}
-            className="flex-1 rounded-xl bg-white/14 py-2.5 font-display text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-40"
+            className="flex-1 rounded-full border-2 border-[#0B1221] bg-[#0B1221] py-2.5 font-display text-xs font-black uppercase text-[#00CEB8] transition hover:brightness-110 disabled:opacity-40"
           >
             Apply custom copy
           </button>
@@ -150,7 +155,7 @@ export function CustomCopyModal({
             <button
               type="button"
               onClick={handleReset}
-              className="flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-2.5 text-xs font-bold text-slate-300 hover:text-white"
+              className="flex items-center gap-1.5 rounded-full border-2 border-[#0B1221] bg-white px-4 py-2.5 font-display text-xs font-black uppercase text-[#0B1221] transition hover:bg-[#FF5A79]"
             >
               <RotateCcw size={14} />
               Reset
