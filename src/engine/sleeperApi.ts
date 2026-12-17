@@ -155,10 +155,11 @@ export interface RawLeaguePayload {
   weeklyStats: WeeklyStatsMap | null;
   weeklyInjuries: WeeklyInjuriesMap | null;
   regWeeks: number;
+  weekNums: number[];
 }
 
 const API = 'https://api.sleeper.app/v1';
-const SESSION_CACHE_PREFIX = 'ffw_sleeper_v1:';
+const SESSION_CACHE_PREFIX = 'ffw_sleeper_v2:';
 const SESSION_CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface CachedEntry<T> {
@@ -191,7 +192,7 @@ function writeSessionCache<T>(key: string, data: T): void {
   try {
     window.sessionStorage.setItem(fullKey, serialized);
   } catch {
-    // Evict older ffw_sleeper_v1 entries and retry once if sessionStorage is near quota
+    // Evict older ffw_sleeper_v2 entries and retry once if sessionStorage is near quota
     try {
       const toRemove: string[] = [];
       for (let i = 0; i < window.sessionStorage.length; i++) {
@@ -260,9 +261,23 @@ export async function getUserLeagues(userId: string, season: string): Promise<Sl
   return list;
 }
 
+export interface MetaRef {
+  currentSeason: string;
+  currentWeek: number;
+  seasons: string[];
+}
+
 let playersPromise: Promise<PlayersMap> | null = null;
+let metaPromise: Promise<MetaRef | null> | null = null;
 const statsCache = new Map<string, Promise<WeeklyStatsMap | null>>();
 const injuryCache = new Map<string, Promise<WeeklyInjuriesMap | null>>();
+
+export function loadMetaRef(): Promise<MetaRef | null> {
+  if (!metaPromise) {
+    metaPromise = getOptionalJson<MetaRef>('/data/meta.json');
+  }
+  return metaPromise;
+}
 
 export function loadPlayersRef(): Promise<PlayersMap> {
   if (!playersPromise) {
@@ -311,6 +326,48 @@ async function runBatched<T, R>(items: T[], concurrency: number, fn: (item: T) =
   return out;
 }
 
+export function resolveRegularSeasonWeeks(league: SleeperLeague): number[] {
+  const startWeek = Math.max(1, league.settings?.start_week || 1);
+  const lastScored = league.settings?.last_scored_leg || league.settings?.leg || 0;
+  const playoffStart = league.settings?.playoff_week_start ?? 15;
+  let endWeek: number;
+  if (playoffStart === 0) {
+    endWeek = Math.min(lastScored, 18);
+  } else if (playoffStart > startWeek) {
+    endWeek = Math.min(lastScored, playoffStart - 1);
+  } else {
+    endWeek = Math.min(lastScored, 17);
+  }
+  return endWeek >= startWeek
+    ? Array.from({ length: endWeek - startWeek + 1 }, (_, i) => startWeek + i)
+    : [];
+}
+
+export function validateFetchedLeagueData(
+  rosters: SleeperRoster[],
+  matchupsByWeek: SleeperMatchup[][]
+): string | null {
+  if (!Array.isArray(rosters) || rosters.length < 2) {
+    return 'This league needs at least two teams to generate a Wrapped.';
+  }
+  const knownRosterIds = new Set(rosters.map((r) => r.roster_id));
+  let h2hWeeks = 0;
+  for (const weekMatchups of matchupsByWeek || []) {
+    const countsByMid = new Map<number, number>();
+    for (const m of weekMatchups || []) {
+      if (m.matchup_id == null || !knownRosterIds.has(m.roster_id)) continue;
+      countsByMid.set(m.matchup_id, (countsByMid.get(m.matchup_id) || 0) + 1);
+    }
+    if ([...countsByMid.values()].some((count) => count === 2)) {
+      h2hWeeks++;
+    }
+  }
+  if (h2hWeeks < 2) {
+    return 'Points-only and non-head-to-head leagues are not supported yet.';
+  }
+  return null;
+}
+
 export function checkLeagueSupported(league: SleeperLeague): string | null {
   if (league.sport && league.sport !== 'nfl') {
     return `Only NFL Sleeper leagues are supported right now (found ${league.sport.toUpperCase()}).`;
@@ -321,9 +378,9 @@ export function checkLeagueSupported(league: SleeperLeague): string | null {
   if (league.settings?.type === 3) {
     return 'Guillotine leagues are not supported yet because they do not use head-to-head matchups.';
   }
-  const scored = league.settings?.last_scored_leg || league.settings?.leg || 0;
-  if (scored < 2) {
-    return 'This league needs at least two scored weeks to generate a Wrapped.';
+  const weekNums = resolveRegularSeasonWeeks(league);
+  if (weekNums.length < 2) {
+    return 'This league needs at least two scored regular-season weeks to generate a Wrapped.';
   }
   return null;
 }
@@ -365,15 +422,14 @@ export async function fetchFullLeague(
   const unsupported = checkLeagueSupported(league);
   if (unsupported) throw new Error(unsupported);
 
-  const playoffStart = league.settings?.playoff_week_start || 15;
-  const lastScored = league.settings?.last_scored_leg || league.settings?.leg || 14;
-  const regWeeks = playoffStart > 1 ? Math.min(lastScored, playoffStart - 1) : Math.min(lastScored, 17);
+  const safeRosters = Array.isArray(rosters) ? rosters : [];
+  const weekNums = resolveRegularSeasonWeeks(league);
+  const regWeeks = weekNums.length;
   if (regWeeks < 2) {
-    throw new Error('This league does not have enough scored regular-season weeks yet.');
+    throw new Error('This league needs at least two scored regular-season weeks to generate a Wrapped.');
   }
 
   onProgress?.(`Fetching ${regWeeks} weeks of matchups and transactions...`);
-  const weekNums = Array.from({ length: regWeeks }, (_, i) => i + 1);
 
   const [matchupsByWeek, transactionsByWeek, weeklyStats, weeklyInjuries] = await Promise.all([
     runBatched(weekNums, 10, (w) => getJson<SleeperMatchup[]>(`${API}/league/${leagueId}/matchups/${w}`)),
@@ -381,6 +437,9 @@ export async function fetchFullLeague(
     loadWeeklyStatsRef(league.season),
     loadWeeklyInjuriesRef(league.season),
   ]);
+
+  const dataError = validateFetchedLeagueData(safeRosters, matchupsByWeek);
+  if (dataError) throw new Error(dataError);
 
   onProgress?.('Loading draft picks and prior season history...');
   const mainDraft = Array.isArray(drafts) && drafts.length ? drafts[0] : null;
@@ -404,7 +463,7 @@ export async function fetchFullLeague(
   const sleeperPayload: CachedSleeperLeague = {
     league,
     users: Array.isArray(users) ? users : [],
-    rosters: Array.isArray(rosters) ? rosters : [],
+    rosters: safeRosters,
     bracket: Array.isArray(bracket) ? bracket : [],
     matchupsByWeek,
     transactionsByWeek,
@@ -412,6 +471,7 @@ export async function fetchFullLeague(
     draftPicks,
     prevLeague,
     regWeeks,
+    weekNums,
   };
   writeSessionCache(cacheKey, sleeperPayload);
 

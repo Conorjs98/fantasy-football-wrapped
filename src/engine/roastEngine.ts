@@ -51,34 +51,45 @@ function detectStreaks(m: ManagerData): StreakInfo {
   let closeW = 0;
   let closeL = 0;
   for (const w of m.weeks) {
+    if (w.isBye) continue;
     if (w.won) openW++;
     else break;
   }
   for (const w of m.weeks) {
+    if (w.isBye) continue;
     if (!w.won && !w.tied) openL++;
     else break;
   }
   for (let i = m.weeks.length - 1; i >= 0; i--) {
-    if (m.weeks[i].won) closeW++;
+    const w = m.weeks[i];
+    if (w.isBye) continue;
+    if (w.won) closeW++;
     else break;
   }
   for (let i = m.weeks.length - 1; i >= 0; i--) {
-    if (!m.weeks[i].won && !m.weeks[i].tied) closeL++;
+    const w = m.weeks[i];
+    if (w.isBye) continue;
+    if (!w.won && !w.tied) closeL++;
     else break;
   }
   let bestW = { len: 0, start: 0, end: 0 };
   let bestL = { len: 0, start: 0, end: 0 };
   let cw = 0;
   let cl = 0;
-  for (let i = 0; i < m.weeks.length; i++) {
-    if (m.weeks[i].won) {
+  let cwStart = 0;
+  let clStart = 0;
+  for (const w of m.weeks) {
+    if (w.isBye) continue;
+    if (w.won) {
+      if (cw === 0) cwStart = w.week;
       cw++;
       cl = 0;
-      if (cw > bestW.len) bestW = { len: cw, start: i - cw + 2, end: i + 1 };
-    } else if (!m.weeks[i].tied) {
+      if (cw > bestW.len) bestW = { len: cw, start: cwStart, end: w.week };
+    } else if (!w.tied) {
+      if (cl === 0) clStart = w.week;
       cl++;
       cw = 0;
-      if (cl > bestL.len) bestL = { len: cl, start: i - cl + 2, end: i + 1 };
+      if (cl > bestL.len) bestL = { len: cl, start: clStart, end: w.week };
     } else {
       cw = 0;
       cl = 0;
@@ -102,8 +113,14 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
   const sortedLuck = [...managers].sort((a, b) => b.luckDelta - a.luckDelta);
   const sortedPf = [...managers].sort((a, b) => b.pfOfficial - a.pfOfficial);
 
-  const playoffBubble = managers.filter((x) => x.inPlayoffs).sort((a, b) => a.seed - b.seed).at(-1) || null;
-  const firstOut = managers.filter((x) => !x.inPlayoffs).sort((a, b) => a.seed - b.seed)[0] || null;
+  const hasPlayoffs = league.playoffTeams > 0;
+  const safeNumWeeks = Math.max(1, numWeeks);
+  const playoffBubble = hasPlayoffs
+    ? managers.filter((x) => x.inPlayoffs).sort((a, b) => a.seed - b.seed).at(-1) || null
+    : null;
+  const firstOut = hasPlayoffs
+    ? managers.filter((x) => !x.inPlayoffs).sort((a, b) => a.seed - b.seed)[0] || null
+    : null;
   const bubbleGap =
     playoffBubble && firstOut && playoffBubble.wins === firstOut.wins
       ? Number((playoffBubble.pfOfficial - firstOut.pfOfficial).toFixed(2))
@@ -117,8 +134,8 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
       const injData = injuries.find((x) => x.owner === m.rosterId) || null;
       const lastWk = m.weeks[m.weeks.length - 1];
       const prevWk = m.weeks[Math.max(0, m.weeks.length - 2)];
-      const turnaround = Number((lastWk.pts - prevWk.pts).toFixed(2));
-      const closeLosses = m.weeks.filter((w) => !w.won && !w.tied && w.oppPts - w.pts <= 4.0);
+      const turnaround = lastWk && prevWk ? Number((lastWk.pts - prevWk.pts).toFixed(2)) : 0;
+      const closeLosses = m.weeks.filter((w) => !w.isBye && !w.won && !w.tied && w.oppPts - w.pts <= 4.0);
       const closeLossesSum = closeLosses.reduce((s, w) => s + (w.oppPts - w.pts), 0);
       const movesRank = sortedMoves.findIndex((x) => x.rosterId === m.rosterId) + 1;
       const failsRank = sortedFails.findIndex((x) => x.rosterId === m.rosterId) + 1;
@@ -129,7 +146,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
         m.paRank === 1 && sortedPA.length > 1 ? Number((sortedPA[0].paOfficial - sortedPA[1].paOfficial).toFixed(2)) : 0;
       const failsGapTo2nd =
         failsRank === 1 && sortedFails.length > 1 ? sortedFails[0].failedWaivers - sortedFails[1].failedWaivers : 0;
-      const lastMargin = Number(Math.abs(lastWk.pts - lastWk.oppPts).toFixed(2));
+      const lastMargin = lastWk && !lastWk.isBye ? Number(Math.abs(lastWk.pts - lastWk.oppPts).toFixed(2)) : 0;
 
       return [
         m.rosterId,
@@ -169,7 +186,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
     const f = factsById.get(m.rosterId)!;
     const cands: ArchCand[] = [];
 
-    if (m.pfRank === 1 && !m.inPlayoffs) {
+    if (hasPlayoffs && m.pfRank === 1 && !m.inPlayoffs) {
       cands.push({
         id: 'cursed-juggernaut',
         score: 100,
@@ -217,7 +234,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
         badge: `${recStr(m)} • FIRST-ROUND BYE`,
       });
     }
-    if (f.streaks.openL >= 6 && !m.inPlayoffs) {
+    if (f.streaks.openL >= 6 && (!hasPlayoffs || !m.inPlayoffs)) {
       cands.push({
         id: 'tank-commander',
         score: 92,
@@ -233,12 +250,12 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
         badge: `${recStr(m)} • #${m.pfRank} IN SCORING`,
       });
     }
-    if (m.inPlayoffs && playoffBubble && m.rosterId === playoffBubble.rosterId && (f.turnaround >= 55 || m.luckDelta >= 0.8)) {
+    if (m.inPlayoffs && playoffBubble && m.rosterId === playoffBubble.rosterId && f.lastWk && (f.turnaround >= 55 || m.luckDelta >= 0.8)) {
       cands.push({
         id: 'escape-artist',
         score: 90,
         title: 'The Escape Artist',
-        badge: `LAST SPOT IN • ${fmt2(f.lastWk.pts)} IN WK ${numWeeks}`,
+        badge: `LAST SPOT IN • ${fmt2(f.lastWk.pts)} IN WK ${f.lastWk.week}`,
       });
     }
     if (!capabilities.isBestBall && m.coachingRank === 1) {
@@ -257,7 +274,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
         badge: `${fmt1(m.benchLeft)} BENCH PTS LEFT • #${m.coachingRank} IQ`,
       });
     }
-    if (m.prevSeason?.wasChampion && !m.inPlayoffs) {
+    if (hasPlayoffs && m.prevSeason?.wasChampion && !m.inPlayoffs) {
       cands.push({
         id: 'hangover-champ',
         score: 87,
@@ -337,7 +354,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
         badge: `${fmt1(m.worstWeek.pts)} LOW • ${fmt1(m.bestWeek.pts)} HIGH`,
       });
     }
-    if (!m.inPlayoffs) {
+    if (hasPlayoffs && !m.inPlayoffs) {
       cands.push({
         id: 'chaos-spoiler',
         score: 70,
@@ -419,18 +436,18 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
 
     // Opener hook (roast-forward, grounded in top anomaly)
     let openerHook: string;
-    if (m.pfRank === 1 && !m.inPlayoffs) {
+    if (hasPlayoffs && m.pfRank === 1 && !m.inPlayoffs) {
       openerHook = `You outscored every team in the league (${fmt2(m.pfOfficial)}) and still watched the playoffs from the couch.`;
     } else if (f.streaks.openW >= 5 && f.streaks.bestL.len >= 3) {
       openerHook = `You opened ${f.streaks.openW}–0, fell off a ${f.streaks.bestL.len}-game cliff, and somehow kept the #${m.seed} seed.`;
     } else if (f.streaks.openL >= 3 && m.inPlayoffs) {
       openerHook = `Everyone wrote you off at 0–${f.streaks.openL}. You went ${m.h2hWins}–${Math.max(0, m.h2hLosses - f.streaks.openL)} after that and stole a playoff spot.`;
-    } else if (f.streaks.openL >= 6 && !m.inPlayoffs) {
+    } else if (f.streaks.openL >= 6 && (!hasPlayoffs || !m.inPlayoffs)) {
       openerHook = `An 0–${f.streaks.openL} start turned your season into a long wait for next year's draft.`;
     } else if (m.hasBye && m.wins <= Math.floor(numWeeks / 2) && !capabilities.hasLeagueMedian) {
       openerHook = `A ${recStr(m)} record somehow earned you a first-round bye. Your leaguemates have every right to complain.`;
-    } else if (f.turnaround >= 75 && m.inPlayoffs) {
-      openerHook = `You put up ${fmt2(f.prevWk.pts)} in Week ${numWeeks - 1}, exploded for ${fmt2(f.lastWk.pts)} in Week ${numWeeks}, and crashed the bracket.`;
+    } else if (f.turnaround >= 75 && m.inPlayoffs && f.lastWk && f.prevWk) {
+      openerHook = `You put up ${fmt2(f.prevWk.pts)} in Week ${f.prevWk.week}, exploded for ${fmt2(f.lastWk.pts)} in Week ${f.lastWk.week}, and crashed the bracket.`;
     } else if (m.paRank === 1 && f.paGapTo2nd >= 45) {
       openerHook = `Opponents dropped ${fmt2(m.paOfficial)} on your head, ${fmt2(f.paGapTo2nd)} more than anyone else had to survive.`;
     } else if (f.tradesRank === 1 && m.trades >= 5) {
@@ -455,8 +472,8 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
       journeyTagline = `Opened ${f.streaks.openW}–0, dropped ${f.streaks.bestL.len} straight in Weeks ${f.streaks.bestL.start}–${f.streaks.bestL.end}, and closed ${f.streaks.closeW >= 2 ? `with ${f.streaks.closeW} straight wins` : `at ${recStr(m)}`}.`;
     } else if (f.streaks.openL >= 3 && f.streaks.bestW.len >= 4) {
       journeyTagline = `Answered 0–${f.streaks.openL} with ${f.streaks.bestW.len} straight wins in Weeks ${f.streaks.bestW.start}–${f.streaks.bestW.end} to finish ${recStr(m)}.`;
-    } else if (f.turnaround >= 75) {
-      journeyTagline = `A ${fmt2(f.turnaround)}-point swing from Week ${numWeeks - 1} (${fmt2(f.prevWk.pts)}) to Week ${numWeeks} (${fmt2(f.lastWk.pts)}) rewrote your year.`;
+    } else if (f.turnaround >= 75 && f.lastWk && f.prevWk) {
+      journeyTagline = `A ${fmt2(f.turnaround)}-point swing from Week ${f.prevWk.week} (${fmt2(f.prevWk.pts)}) to Week ${f.lastWk.week} (${fmt2(f.lastWk.pts)}) rewrote your year.`;
     } else if (f.streaks.bestL.len >= 4) {
       journeyTagline = `A ${f.streaks.bestL.len}-game skid in Weeks ${f.streaks.bestL.start}–${f.streaks.bestL.end} did the damage, even with ${fmt2(m.bestWeek.pts)} in Week ${m.bestWeek.week}.`;
     } else if (f.streaks.bestW.len >= 5) {
@@ -513,7 +530,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
 
     // Archetype desc
     let archetypeDesc: string;
-    if (m.pfRank === 1 && !m.inPlayoffs) {
+    if (hasPlayoffs && m.pfRank === 1 && !m.inPlayoffs) {
       archetypeDesc = `${f.closeLosses.length >= 2 ? `${f.closeLosses.length} losses came by ${fmt2(f.closeLossesSum)} combined points. ` : ''}You led the league with ${fmt2(m.pfOfficial)} points and missed the playoffs at ${recStr(m)}.`;
     } else if (f.streaks.openW >= 5 && f.streaks.bestL.len >= 3) {
       archetypeDesc = `You started ${f.streaks.openW}–0, lost ${f.streaks.bestL.len} straight, made ${m.trades} trades, and still held the #${m.seed} seed at ${m.allPlayWins}–${m.allPlayLosses} all-play.`;
@@ -522,20 +539,35 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
     } else if (m.hasBye && m.wins <= Math.floor(numWeeks / 2) && !capabilities.hasLeagueMedian) {
       archetypeDesc = `You finished ${recStr(m)}${!capabilities.isBestBall ? ` while leaving ${fmt1(m.benchLeft)} points on your bench` : ''}, yet still walked off with a first-round bye.`;
     } else if (m.paRank === 1 && f.paGapTo2nd >= 40) {
-      archetypeDesc = `Opponents averaged ${(m.paOfficial / numWeeks).toFixed(1)} points per game against you, ${fmt1(f.paGapTo2nd)} more total than anyone else faced.`;
-    } else if (f.turnaround >= 75 && bubbleGap !== null && playoffBubble?.rosterId === m.rosterId) {
-      archetypeDesc = `You dropped ${fmt2(f.lastWk.pts)} in Week ${numWeeks} to grab the final playoff spot by ${fmt2(bubbleGap)} season points over ${firstOut!.teamName}.`;
+      archetypeDesc = `Opponents averaged ${(m.paOfficial / safeNumWeeks).toFixed(1)} points per game against you, ${fmt1(f.paGapTo2nd)} more total than anyone else faced.`;
+    } else if (f.turnaround >= 75 && bubbleGap !== null && playoffBubble?.rosterId === m.rosterId && f.lastWk) {
+      archetypeDesc = `You dropped ${fmt2(f.lastWk.pts)} in Week ${f.lastWk.week} to grab the final playoff spot by ${fmt2(bubbleGap)} season points over ${firstOut!.teamName}.`;
     } else {
-      archetypeDesc = `Finished ${recStr(m)} (#${m.seed} seed) with ${fmt2(m.pfOfficial)} points${!capabilities.isBestBall ? `, ${m.coachingEff.toFixed(1)}% lineup efficiency,` : ''} and ${m.luckDelta >= 0 ? '+' : ''}${m.luckDelta.toFixed(2)} wins of schedule luck.`;
+      archetypeDesc = `Finished ${recStr(m)} (#${m.seed} ${hasPlayoffs ? 'seed' : 'overall'}) with ${fmt2(m.pfOfficial)} points${!capabilities.isBestBall ? `, ${m.coachingEff.toFixed(1)}% lineup efficiency,` : ''} and ${m.luckDelta >= 0 ? '+' : ''}${m.luckDelta.toFixed(2)} wins of schedule luck.`;
     }
 
     // Finale stakes
-    const verb = f.lastWk.tied ? 'tied' : f.lastWk.won ? 'beat' : 'lost to';
-    const finaleStakes = `You ${verb} ${f.lastWk.oppTeam} ${f.lastWk.tied ? '' : `by ${fmt2(f.lastMargin)} `}in Week ${numWeeks} to lock in the #${m.seed} seed at ${recStr(m)}.${m.hasBye ? ' Enjoy the first-round bye.' : m.inPlayoffs ? ' You are in the playoff bracket.' : ' Better luck next draft.'}`;
+    const closingSuffix = hasPlayoffs
+      ? m.hasBye
+        ? ' Enjoy the first-round bye.'
+        : m.inPlayoffs
+          ? ' You are in the playoff bracket.'
+          : ' Better luck next draft.'
+      : m.seed === 1
+        ? ' You took the regular-season crown.'
+        : '';
+    const seedLabel = hasPlayoffs ? `the #${m.seed} seed` : `#${m.seed} overall`;
+    let finaleStakes: string;
+    if (!f.lastWk || f.lastWk.isBye) {
+      finaleStakes = `You had a Week ${f.lastWk?.week ?? numWeeks} bye (${fmt2(f.lastWk?.pts ?? 0)} pts) and finished ${seedLabel} at ${recStr(m)}.${closingSuffix}`;
+    } else {
+      const verb = f.lastWk.tied ? 'tied' : f.lastWk.won ? 'beat' : 'lost to';
+      finaleStakes = `You ${verb} ${f.lastWk.oppTeam} ${f.lastWk.tied ? '' : `by ${fmt2(f.lastMargin)} `}in Week ${f.lastWk.week} to lock in ${seedLabel} at ${recStr(m)}.${closingSuffix}`;
+    }
 
     // Poster quote (short punchy roast)
     let posterQuote: string;
-    if (m.pfRank === 1 && !m.inPlayoffs) {
+    if (hasPlayoffs && m.pfRank === 1 && !m.inPlayoffs) {
       posterQuote = `${fmt2(m.pfOfficial)} points. First in scoring. No playoff game.`;
     } else if (f.streaks.openW >= 5 && f.streaks.bestL.len >= 3) {
       posterQuote = `${f.streaks.openW} straight wins, ${f.streaks.bestL.len} straight losses, still the #${m.seed} seed.`;
@@ -546,7 +578,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
           : `Started 0–${f.streaks.openL} and crashed the playoffs anyway.`;
     } else if (m.hasBye && m.wins <= Math.floor(numWeeks / 2) && !capabilities.hasLeagueMedian) {
       posterQuote = `Went ${recStr(m)} and still got a week off.`;
-    } else if (f.turnaround >= 75) {
+    } else if (f.turnaround >= 75 && f.prevWk && f.lastWk) {
       posterQuote = `From ${fmt2(f.prevWk.pts)} to ${fmt2(f.lastWk.pts)} in seven days.`;
     } else if (m.paRank === 1 && f.paGapTo2nd >= 40) {
       posterQuote = `Every opponent saved their best week for me.`;
@@ -625,7 +657,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
   const topBench = sortedBench[0];
 
   if (unluckiestMgr) {
-    const isTopScorerOut = topPf.rosterId === unluckiestMgr.rosterId && !topPf.inPlayoffs;
+    const isTopScorerOut = hasPlayoffs && Boolean(topPf) && topPf.rosterId === unluckiestMgr.rosterId && !topPf.inPlayoffs;
     sups.push({
       id: 'cursed',
       eyebrow: 'THE CURSE AWARD',
@@ -722,9 +754,9 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
       teamName: topPa.teamName,
       rosterId: topPa.rosterId,
       avatar: topPa.avatar,
-      stat: `${(topPa.paOfficial / numWeeks).toFixed(1)} PPG`,
+      stat: `${(topPa.paOfficial / safeNumWeeks).toFixed(1)} PPG`,
       substat: `${gap.toFixed(1)} more than #2`,
-      blurb: `Opponents averaged ${(topPa.paOfficial / numWeeks).toFixed(2)} points per week against ${topPa.teamName}, ${gap.toFixed(2)} more than the next toughest schedule.`,
+      blurb: `Opponents averaged ${(topPa.paOfficial / safeNumWeeks).toFixed(2)} points per week against ${topPa.teamName}, ${gap.toFixed(2)} more than the next toughest schedule.`,
       color: '#F43F5E',
     });
   }
@@ -791,7 +823,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
       avatar: topBench.avatar,
       stat: `${fmt1(topBench.benchLeft)} PTS`,
       substat: `${topBench.coachingEff.toFixed(1)}% efficiency`,
-      blurb: `${topBench.teamName} left ${(topBench.benchLeft / numWeeks).toFixed(1)} points per week on the sideline, ranking #${topBench.coachingRank} of ${numTeams} in lineup IQ.`,
+      blurb: `${topBench.teamName} left ${(topBench.benchLeft / safeNumWeeks).toFixed(1)} points per week on the sideline, ranking #${topBench.coachingRank} of ${numTeams} in lineup IQ.`,
       color: '#F97316',
     });
   }
@@ -824,7 +856,7 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
   const highestWk = [...allScores].sort((a, b) => b.pts - a.pts)[0];
   const lowestWk = [...allScores].sort((a, b) => a.pts - b.pts)[0];
   const wonGames = allScores
-    .filter((w) => w.won)
+    .filter((w) => !w.isBye && w.won)
     .map((w) => ({ ...w, margin: Number((w.pts - w.oppPts).toFixed(2)) }))
     .sort((a, b) => a.margin - b.margin);
   const narrowWin = wonGames[0];
@@ -850,10 +882,14 @@ export function generateRoastNarrative(inputs: NarrativeInputs): RecordStories {
 
   return {
     highestWeek: highestWk
-      ? `${highestWk.team.teamName} lit up ${highestWk.oppName} for ${highestWk.pts.toFixed(2)} in Week ${highestWk.week}, the top lineup score of ${league.season}.`
+      ? highestWk.isBye
+        ? `${highestWk.team.teamName} posted ${highestWk.pts.toFixed(2)} during a Week ${highestWk.week} bye, the top lineup score of ${league.season}.`
+        : `${highestWk.team.teamName} lit up ${highestWk.oppName} for ${highestWk.pts.toFixed(2)} in Week ${highestWk.week}, the top lineup score of ${league.season}.`
       : '',
     lowestWeek: lowestWk
-      ? `${lowestWk.team.teamName} posted ${lowestWk.pts.toFixed(2)} against ${lowestWk.oppName} in Week ${lowestWk.week}. Even a perfect lineup only reached ${lowestWk.optPts.toFixed(2)}.`
+      ? lowestWk.isBye
+        ? `${lowestWk.team.teamName} posted ${lowestWk.pts.toFixed(2)} during a Week ${lowestWk.week} bye. Even a perfect lineup only reached ${lowestWk.optPts.toFixed(2)}.`
+        : `${lowestWk.team.teamName} posted ${lowestWk.pts.toFixed(2)} against ${lowestWk.oppName} in Week ${lowestWk.week}. Even a perfect lineup only reached ${lowestWk.optPts.toFixed(2)}.`
       : '',
     closestGame: narrowWin
       ? `${narrowWin.team.teamName} survived ${narrowWin.oppName} by ${narrowWin.margin.toFixed(2)} points in Week ${narrowWin.week} (${narrowWin.pts.toFixed(2)}–${narrowWin.oppPts.toFixed(2)}). One stat correction away from disaster.`
