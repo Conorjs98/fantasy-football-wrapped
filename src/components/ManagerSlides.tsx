@@ -82,7 +82,7 @@ function WeeklyReplayBar({ manager }: { manager: ManagerData }) {
   const game = chosen !== null ? manager.weeks[chosen] : null;
 
   return (
-    <div className="relative z-10 pr-12" data-no-story-tap="true">
+    <div className="relative z-10" data-no-story-tap="true">
       <div className="mb-1.5 flex items-center justify-between font-mono-stat text-[9.5px] font-bold uppercase text-[#0B1221]/70">
         <span>TAP ANY WEEK TO REPLAY</span>
         <span>{formatRec(manager)}</span>
@@ -477,7 +477,7 @@ export function buildManagerSlides({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.25 }}
-            className="relative z-10 pr-12"
+            className="relative z-10"
           >
             <div className="mb-3 grid w-36 grid-cols-7 gap-1">
               {manager.weeks.slice(0, 14).map((wk) => (
@@ -557,7 +557,7 @@ export function buildManagerSlides({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.48 }}
-            className="relative z-10 pr-14 font-mono-stat text-[11px] font-bold uppercase tracking-wider"
+            className="relative z-10 font-mono-stat text-[11px] font-bold uppercase tracking-wider"
           >
             <div className="text-[#00CEB8]">
               @{manager.displayName}
@@ -681,7 +681,7 @@ export function buildManagerSlides({
           </div>
 
           {/* Stacked Rounded-Block Column Chart */}
-          <div className="relative z-10 pb-2 pr-12">
+          <div className="relative z-10 pb-2">
             <div className="flex h-44 items-end gap-1">
               {manager.weeks.map((wk, i) => {
                 const isPeak = wk.week === manager.bestWeek.week;
@@ -795,7 +795,7 @@ export function buildManagerSlides({
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.56 }}
-            className="relative z-10 space-y-2.5 pr-12"
+            className="relative z-10 space-y-2.5"
           >
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl border-2 border-[#0B1221] bg-[#0B1221]/45 p-2.5">
@@ -899,7 +899,7 @@ export function buildManagerSlides({
         </div>
 
         {/* Single-Game Peak Receipt */}
-        <div className="relative z-10 mr-12 flex items-center gap-2.5 rounded-2xl border-2 border-[#0B1221] bg-[#00CEB8] px-3.5 py-2.5 text-[#0B1221]">
+        <div className="relative z-10 flex items-center gap-2.5 rounded-2xl border-2 border-[#0B1221] bg-[#00CEB8] px-3.5 py-2.5 text-[#0B1221]">
           <Avatar src={manager.bestPlayerGame.photo} alt={manager.bestPlayerGame.name} size="xs" ringColor="#0B1221" />
           <div className="min-w-0 flex-1">
             <div className="font-mono-stat text-[9px] font-extrabold uppercase opacity-75">
@@ -955,7 +955,7 @@ export function buildManagerSlides({
             </div>
           </div>
 
-          <div className="sleeper-card relative z-10 mr-10 rounded-[20px] p-3.5">
+          <div className="sleeper-card relative z-10 rounded-[20px] p-3.5">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="font-mono-stat text-[10px] font-extrabold uppercase text-[#FFD166]">
                 WEEK {sw.week} WORST SWAP
@@ -1017,7 +1017,7 @@ export function buildManagerSlides({
 
           <Activity team={manager} dataset={dataset} />
 
-          <div className="sleeper-card relative z-10 mr-10 flex flex-col gap-2 rounded-[20px] p-3.5">
+          <div className="sleeper-card relative z-10 flex flex-col gap-2 rounded-[20px] p-3.5">
             {manager.toxicEx && (
               <div className="flex items-center gap-2 rounded-xl border border-[#FF5A79]/50 bg-[#241020] px-3 py-2">
                 <Repeat2 className="h-4 w-4 shrink-0 text-[#FF5A79]" />
@@ -1108,7 +1108,7 @@ export function buildManagerSlides({
             </div>
           </div>
 
-          <div className="sleeper-card relative z-10 mr-10 rounded-2xl p-3.5">
+          <div className="sleeper-card relative z-10 rounded-2xl p-3.5">
             <p className="text-[13px] font-medium leading-relaxed text-[#C9D8F0]">{manager.copy.rivalNote}</p>
           </div>
         </div>
@@ -1166,7 +1166,7 @@ export function buildManagerSlides({
             ))}
           </div>
 
-          <div className="relative z-10 mr-10 flex items-center justify-between rounded-2xl border-2 border-[#0B1221] bg-[#0B1221] px-3.5 py-2.5 text-white">
+          <div className="relative z-10 flex items-center justify-between rounded-2xl border-2 border-[#0B1221] bg-[#0B1221] px-3.5 py-2.5 text-white">
             <div className="min-w-0">
               <div className="font-mono-stat text-[9px] font-bold uppercase text-[#00CEB8]">
                 {league.season} TOTALS
@@ -1259,7 +1259,7 @@ export function buildManagerSlides({
           </div>
         </div>
 
-        <div className="relative z-10 mr-10 space-y-2.5">
+        <div className="relative z-10 space-y-2.5">
           <div className="sleeper-ink-card rounded-[18px] bg-white p-4">
             <p className="text-[13.5px] font-bold leading-relaxed text-[#0B1221]">{manager.copy.archetypeDesc}</p>
           </div>

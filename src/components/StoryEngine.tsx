@@ -38,6 +38,23 @@ interface StoryEngineProps {
   onSlideChange?: (index: number) => void;
 }
 
+const SLIDE_VARIANTS = {
+  enter: (dir: number) =>
+    dir > 0
+      ? { x: '100%', scale: 1, opacity: 1, zIndex: 2 }
+      : { x: '-22%', scale: 0.94, opacity: 0.5, zIndex: 1 },
+  center: {
+    x: '0%',
+    scale: 1,
+    opacity: 1,
+    zIndex: 2,
+  },
+  exit: (dir: number) =>
+    dir > 0
+      ? { x: '-22%', scale: 0.94, opacity: 0.45, zIndex: 1, pointerEvents: 'none' as const }
+      : { x: '100%', scale: 1, opacity: 1, zIndex: 3, pointerEvents: 'none' as const },
+};
+
 function Page({ slide, first }: { slide: StorySlideConfig; first: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -107,12 +124,8 @@ export function StoryEngine({
 
   const stage = useRef<HTMLDivElement>(null);
   const [shareSpec, setShareSpec] = useState<ShareCardSpec | null>(null);
-  const [wiping, setWiping] = useState(false);
-  const wipeTimerRef = useRef<number | null>(null);
 
   const currentSlide = slides[currentIndex] || slides[0];
-  const nextSlide = currentIndex < slides.length - 1 ? slides[currentIndex + 1] : null;
-  const nextPortalColor = nextSlide ? nextSlide.portalColor || nextSlide.ambientColor || '#00CEB8' : null;
 
   function openShare() {
     if (currentSlide.shareCard) {
@@ -155,10 +168,7 @@ export function StoryEngine({
   useEffect(() => soundEngine.subscribe(setSoundOn), []);
   useEffect(() => {
     soundEngine.enterStory();
-    return () => {
-      soundEngine.leaveStory();
-      if (wipeTimerRef.current) window.clearTimeout(wipeTimerRef.current);
-    };
+    return () => soundEngine.leaveStory();
   }, []);
 
   const pointerDownTimeRef = useRef(0);
@@ -168,11 +178,18 @@ export function StoryEngine({
   const lastFrameRef = useRef<number | null>(null);
 
   const isLight = Boolean(currentSlide?.lightChrome);
-  const effectivePaused = !!shareSpec || hidden || paused || holding || wiping || currentSlide?.durationMs === null;
+  const effectivePaused = !!shareSpec || hidden || paused || holding || currentSlide?.durationMs === null;
 
-  const commitSlide = useCallback(
-    (nextIdx: number, dir: number) => {
-      setDirection(dir);
+  const goTo = useCallback(
+    (nextIdx: number) => {
+      if (nextIdx < 0) {
+        lastFrameRef.current = null;
+        elapsedRef.current = 0;
+        setProgress(0);
+        return;
+      }
+      if (nextIdx >= slides.length) return;
+      setDirection(nextIdx > currentIndex ? 1 : -1);
       setCurrentIndex(nextIdx);
       lastFrameRef.current = null;
       elapsedRef.current = 0;
@@ -184,40 +201,15 @@ export function StoryEngine({
       }
       onSlideChange?.(nextIdx);
     },
-    [slides.length, onSlideChange]
-  );
-
-  const goTo = useCallback(
-    (nextIdx: number, usePortal = false) => {
-      if (wiping) return;
-      if (nextIdx < 0) {
-        lastFrameRef.current = null;
-        elapsedRef.current = 0;
-        setProgress(0);
-        return;
-      }
-      if (nextIdx >= slides.length) return;
-      const forward = nextIdx > currentIndex;
-
-      if (usePortal && forward && !reducedMotion && nextIdx === currentIndex + 1 && nextPortalColor) {
-        setWiping(true);
-        wipeTimerRef.current = window.setTimeout(() => {
-          setWiping(false);
-          commitSlide(nextIdx, 1);
-        }, 310);
-        return;
-      }
-      commitSlide(nextIdx, forward ? 1 : -1);
-    },
-    [wiping, currentIndex, slides.length, reducedMotion, nextPortalColor, commitSlide]
+    [currentIndex, slides.length, onSlideChange]
   );
 
   const goNext = useCallback(() => {
-    if (currentIndex < slides.length - 1) goTo(currentIndex + 1, true);
+    if (currentIndex < slides.length - 1) goTo(currentIndex + 1);
   }, [currentIndex, slides.length, goTo]);
 
   const goPrev = useCallback(() => {
-    if (currentIndex > 0) goTo(currentIndex - 1, false);
+    if (currentIndex > 0) goTo(currentIndex - 1);
     else {
       lastFrameRef.current = null;
       elapsedRef.current = 0;
@@ -334,8 +326,6 @@ export function StoryEngine({
   const completedBg = isLight ? 'bg-[#0B1221]' : 'bg-[#F4F7FC]';
   const trackFill = isLight ? 'bg-[#0B1221]' : 'bg-[#00CEB8]';
 
-  const showPortalButton = Boolean(nextPortalColor && currentSlide.durationMs !== null);
-
   return (
     <div className="relative flex h-[100dvh] w-full select-none items-center justify-center overflow-hidden bg-[#070C17]">
       <button
@@ -364,15 +354,12 @@ export function StoryEngine({
           <motion.div
             key={currentSlide.id}
             custom={direction}
-            initial={reducedMotion ? false : { opacity: 0, y: direction > 0 ? 14 : -14 }}
-            animate={{ opacity: 1, y: 0, zIndex: 2 }}
-            exit={
-              reducedMotion
-                ? { opacity: 0, transition: { duration: 0 } }
-                : { opacity: 0, zIndex: 1, pointerEvents: 'none' }
-            }
-            transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 h-full w-full"
+            variants={reducedMotion ? undefined : SLIDE_VARIANTS}
+            initial={reducedMotion ? false : 'enter'}
+            animate={reducedMotion ? { opacity: 1 } : 'center'}
+            exit={reducedMotion ? { opacity: 0, transition: { duration: 0 } } : 'exit'}
+            transition={{ duration: reducedMotion ? 0 : 0.36, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 h-full w-full will-change-transform"
           >
             <Page slide={currentSlide} first={currentIndex === 0} />
           </motion.div>
@@ -394,7 +381,7 @@ export function StoryEngine({
                   type="button"
                   data-no-story-tap="true"
                   aria-label={`Jump to ${s.label}`}
-                  onClick={() => goTo(idx, false)}
+                  onClick={() => goTo(idx)}
                   aria-current={active ? 'step' : undefined}
                   className={`story-segment pointer-events-auto h-[3.5px] flex-1 cursor-pointer overflow-hidden rounded-full ${trackBg}`}
                 >
@@ -493,29 +480,12 @@ export function StoryEngine({
           </div>
         </motion.div>
 
-        {/* Signature Corner Portal Square Wipe */}
-        {showPortalButton && nextPortalColor && (
-          <button
-            type="button"
-            data-no-story-tap="true"
-            aria-label={`Next: ${nextSlide?.label || 'slide'}`}
-            onClick={goNext}
-            className={`absolute bottom-4 right-4 z-30 h-10 w-10 -rotate-6 rounded-[11px] border-2 border-[#0B1221] transition-transform hover:scale-110 ${
-              wiping ? 'portal-wipe-active' : ''
-            }`}
-            style={{
-              backgroundColor: nextPortalColor,
-              boxShadow: isLight ? '3px 3px 0 #0B1221' : '3px 3px 0 #00CEB8',
-            }}
-          />
-        )}
-
         {currentIndex === 0 && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: holding ? 0 : 0.85 }}
             transition={{ delay: 0.65, duration: 0.4 }}
-            className="pb-safe pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center pr-12"
+            className="pb-safe pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center"
           >
             <span
               className={`rounded-full px-3.5 py-1 font-mono-stat text-[10px] font-bold uppercase tracking-[0.16em] ${
