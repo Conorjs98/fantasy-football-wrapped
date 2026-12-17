@@ -39,6 +39,7 @@ export function computeLeagueMedian(dataset: LeagueDataset): LeagueMedianReport 
   const half = Math.floor(managers.length / 2);
   const alreadyMedian = league.capabilities.hasLeagueMedian;
   const mode: 'add-median' | 'remove-median' = alreadyMedian ? 'remove-median' : 'add-median';
+  const hasPlayoffs = league.playoffTeams > 0;
 
   const counts = new Map<number, { w: number; l: number; t: number }>();
   for (const m of managers) counts.set(m.rosterId, { w: 0, l: 0, t: 0 });
@@ -47,8 +48,9 @@ export function computeLeagueMedian(dataset: LeagueDataset): LeagueMedianReport 
     const scores = managers
       .map((m) => ({ id: m.rosterId, pts: m.weeks[w]?.pts ?? 0 }))
       .sort((a, b) => b.pts - a.pts);
+    if (!scores.length) continue;
     const median =
-      managers.length % 2 === 0
+      scores.length % 2 === 0
         ? (scores[half - 1].pts + scores[half].pts) / 2
         : scores[half].pts;
     for (const s of scores) {
@@ -98,11 +100,12 @@ export function computeLeagueMedian(dataset: LeagueDataset): LeagueMedianReport 
 
   const standings: MedianStanding[] = ordered.map((row, idx) => {
     const medianSeed = idx + 1;
-    const inPlayoffs = medianSeed <= league.playoffTeams;
-    const hasBye = medianSeed <= league.playoffByes;
+    const inPlayoffs = hasPlayoffs && medianSeed <= league.playoffTeams;
+    const hasBye = hasPlayoffs && medianSeed <= league.playoffByes;
     const seedDelta = row.manager.seed - medianSeed;
     let playoffChange: MedianStanding['playoffChange'];
-    if (inPlayoffs && !row.manager.inPlayoffs) playoffChange = 'in';
+    if (!hasPlayoffs) playoffChange = 'same-out';
+    else if (inPlayoffs && !row.manager.inPlayoffs) playoffChange = 'in';
     else if (!inPlayoffs && row.manager.inPlayoffs) playoffChange = 'out';
     else if (inPlayoffs) playoffChange = 'same-in';
     else playoffChange = 'same-out';
@@ -117,19 +120,21 @@ export function computeLeagueMedian(dataset: LeagueDataset): LeagueMedianReport 
     };
   });
 
-  const playoffTeams = standings.slice(0, league.playoffTeams);
-  const outsideTeams = standings.slice(league.playoffTeams);
+  const playoffTeams = hasPlayoffs ? standings.slice(0, league.playoffTeams) : [];
+  const outsideTeams = hasPlayoffs ? standings.slice(league.playoffTeams) : [];
   const bottomTeams = standings.slice(-3);
-  const knockedIn = standings.filter((s) => s.playoffChange === 'in');
-  const knockedOut = standings.filter((s) => s.playoffChange === 'out');
-  const samePlayoffField = knockedIn.length === 0 && knockedOut.length === 0;
+  const knockedIn = hasPlayoffs ? standings.filter((s) => s.playoffChange === 'in') : [];
+  const knockedOut = hasPlayoffs ? standings.filter((s) => s.playoffChange === 'out') : [];
+  const samePlayoffField = !hasPlayoffs || (knockedIn.length === 0 && knockedOut.length === 0);
 
-  const biggestRiser = [...standings].sort(
-    (a, b) => b.seedDelta - a.seedDelta || b.manager.pfOfficial - a.manager.pfOfficial
-  )[0];
-  const biggestFaller = [...standings].sort(
-    (a, b) => a.seedDelta - b.seedDelta || a.manager.pfOfficial - b.manager.pfOfficial
-  )[0];
+  const biggestRiser =
+    [...standings].sort(
+      (a, b) => b.seedDelta - a.seedDelta || b.manager.pfOfficial - a.manager.pfOfficial
+    )[0] ?? standings[0];
+  const biggestFaller =
+    [...standings].sort(
+      (a, b) => a.seedDelta - b.seedDelta || a.manager.pfOfficial - b.manager.pfOfficial
+    )[0] ?? standings[0];
 
   return {
     standings,

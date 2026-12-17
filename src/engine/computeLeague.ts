@@ -97,6 +97,18 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     regWeeks,
   } = raw;
 
+  const weekNums = raw.weekNums?.length
+    ? raw.weekNums
+    : Array.from({ length: regWeeks }, (_, i) => i + 1);
+  const numWeeks = weekNums.length;
+  const startWeek = weekNums[0] ?? 1;
+  const endWeek = weekNums[numWeeks - 1] ?? regWeeks;
+  const weekIndexMap = new Map(weekNums.map((w, idx) => [w, idx]));
+  const matchupsForWeek = (w: number): SleeperMatchup[] => {
+    const idx = weekIndexMap.get(w);
+    return idx != null ? matchupsByWeek[idx] || [] : [];
+  };
+
   const umap = new Map(users.map((u) => [u.user_id, u]));
   const starterSlots = getStarterSlots(league.roster_positions);
   const numTeams = rosters.length;
@@ -107,8 +119,13 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
   const faabBudget = league.settings.waiver_budget ?? 100;
   const isBestBall = league.settings.best_ball === 1;
   const hasLeagueMedian = league.settings.league_average_match === 1;
-  const playoffTeams = Math.min(numTeams, league.settings.playoff_teams ?? (numTeams >= 10 ? 6 : 4));
-  const playoffWeekStart = league.settings.playoff_week_start || regWeeks + 1;
+  const hasNoPlayoffs = league.settings.playoff_week_start === 0;
+  const playoffTeams = hasNoPlayoffs
+    ? 0
+    : Math.min(numTeams, league.settings.playoff_teams ?? (numTeams >= 10 ? 6 : 4));
+  const playoffWeekStart = hasNoPlayoffs
+    ? 0
+    : league.settings.playoff_week_start || endWeek + 1;
   // Determine number of first-round byes from bracket or standard power-of-2 math
   const bracketPow = playoffTeams <= 2 ? 2 : playoffTeams <= 4 ? 4 : playoffTeams <= 8 ? 8 : 16;
   const playoffByes = playoffTeams > 2 && playoffTeams < bracketPow ? bracketPow - playoffTeams : 0;
@@ -314,15 +331,15 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     lineupChanges[rid] = [];
   }
 
-  for (let wIdx = 0; wIdx < regWeeks; wIdx++) {
-    const w = wIdx + 1;
+  for (let wIdx = 0; wIdx < weekNums.length; wIdx++) {
+    const w = weekNums[wIdx];
     const ms = matchupsByWeek[wIdx] || [];
     const byMid = new Map<number, SleeperMatchup[]>();
 
     for (const m of ms) {
       const rid = m.roster_id;
       if (!baseById.has(rid)) continue;
-      if (w === 1) wk1Rosters.set(rid, new Set(m.players || []));
+      if (wIdx === 0) wk1Rosters.set(rid, new Set(m.players || []));
 
       const starters = m.starters || [];
       const spts = m.starters_points || [];
@@ -530,8 +547,13 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
       b.pfOfficial = sumPf;
       b.paOfficial = sumPa;
     }
-    // If league_average_match is off and regular-season H2H wins differ (e.g. post_season/complete leagues already added playoff W/L? Sleeper rosters only count reg season, so usually equal, but keep safe)
-    if (!hasLeagueMedian && (h2hWins.get(rid)! + h2hLosses.get(rid)! + h2hTies.get(rid)!) === regWeeks) {
+    // If league_average_match is off, reconcile H2H W/L/T against played non-bye regular-season games
+    const playedH2hWeeks = weeklyOpp.get(rid)!.size;
+    if (
+      !hasLeagueMedian &&
+      playedH2hWeeks > 0 &&
+      h2hWins.get(rid)! + h2hLosses.get(rid)! + h2hTies.get(rid)! === playedH2hWeeks
+    ) {
       b.wins = h2hWins.get(rid)!;
       b.losses = h2hLosses.get(rid)!;
       b.ties = h2hTies.get(rid)!;
@@ -558,8 +580,8 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
   }
 
   const allCompleteTx: (SleeperTransaction & { weekIdx: number })[] = [];
-  for (let wIdx = 0; wIdx < regWeeks; wIdx++) {
-    const w = wIdx + 1;
+  for (let wIdx = 0; wIdx < weekNums.length; wIdx++) {
+    const w = weekNums[wIdx];
     const txns = transactionsByWeek[wIdx] || [];
     for (const t of txns) {
       if (t.status === 'complete') {
@@ -701,15 +723,21 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     for (const [pid, owner] of Object.entries(t.adds || {})) {
       if (!baseById.has(owner)) continue;
       const until = txChrono.slice(idx + 1).find((x) => x.drops?.[pid] === owner);
-      const from = Math.max(1, Math.min(regWeeks, t.weekIdx));
-      const untilWk = until ? Math.min(regWeeks, until.weekIdx) : null;
+      const from = Math.max(startWeek, Math.min(endWeek, t.weekIdx));
+      const untilWk = until ? Math.min(endWeek, until.weekIdx) : null;
       const games: WaiverGame[] = [];
-      for (let w = from; w <= regWeeks && (untilWk == null || w <= untilWk); w++) {
+      for (const w of weekNums) {
+        if (w < from) continue;
+        if (untilWk != null && w > untilWk) break;
         const sig = `${owner}-${pid}-${w}`;
         if (usedSignatures.has(sig)) continue;
-        const m = (matchupsByWeek[w - 1] || []).find((x) => x.roster_id === owner);
+        const wkMs = matchupsForWeek(w);
+        const m = wkMs.find((x) => x.roster_id === owner);
         if (!m || !(m.players || []).includes(pid)) continue;
-        const opp = (matchupsByWeek[w - 1] || []).find((x) => x.matchup_id === m.matchup_id && x.roster_id !== owner);
+        const opp =
+          m.matchup_id != null
+            ? wkMs.find((x) => x.matchup_id === m.matchup_id && x.roster_id !== owner)
+            : undefined;
         const margin = opp ? round2((m.points || 0) - (opp.points || 0)) : 0;
         const started = (m.starters || []).includes(pid);
         const pts = round2(m.players_points?.[pid] || 0);
@@ -781,7 +809,7 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
 
   // Helper to score any player in week w (from matchups first, then static weeklyStats)
   const scoreWeekLookup = (w: number, pid: string): number => {
-    const wkMs = matchupsByWeek[w - 1] || [];
+    const wkMs = matchupsForWeek(w);
     for (const m of wkMs) {
       if (m.players_points && m.players_points[pid] != null) return m.players_points[pid];
     }
@@ -793,9 +821,9 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
   // Precompute median free-agent replacement per position per week if weeklyStats available
   const replacementByWeek = new Map<number, Map<string, number>>();
   if (weeklyStats) {
-    for (let w = 1; w <= regWeeks; w++) {
+    for (const w of weekNums) {
       const wkStats = weeklyStats[String(w)] || {};
-      const rostered = new Set((matchupsByWeek[w - 1] || []).flatMap((m) => m.players || []));
+      const rostered = new Set(matchupsForWeek(w).flatMap((m) => m.players || []));
       const posScores = new Map<string, number[]>();
       for (const [pid, st] of Object.entries(wkStats)) {
         if (rostered.has(pid)) continue;
@@ -871,14 +899,17 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
         continue;
       }
 
-      const startWk = Math.max(1, t.weekIdx);
+      const startWk = Math.max(startWeek, t.weekIdx);
       const rows: TradeReplayWeek[] = [];
 
-      for (let w = startWk; w <= regWeeks; w++) {
-        const teamM = (matchupsByWeek[w - 1] || []).find((m) => m.roster_id === side.id);
-        const oppM = teamM
-          ? (matchupsByWeek[w - 1] || []).find((m) => m.matchup_id === teamM.matchup_id && m.roster_id !== side.id)
-          : null;
+      for (const w of weekNums) {
+        if (w < startWk) continue;
+        const wkMs = matchupsForWeek(w);
+        const teamM = wkMs.find((m) => m.roster_id === side.id);
+        const oppM =
+          teamM && teamM.matchup_id != null
+            ? wkMs.find((m) => m.matchup_id === teamM.matchup_id && m.roster_id !== side.id)
+            : null;
         if (!teamM || !oppM) continue;
         const rosterIds = teamM.players || [];
         // If any sent player is still on the roster (trade executed after this week's games), skip this week
@@ -969,7 +1000,7 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
       const pickSummaries: DraftPickSummary[] = rpicks.map((p) => {
         const info = getPlayerInfo(players, p.id);
         let pts = 0;
-        for (let w = 1; w <= regWeeks; w++) pts += scoreWeekLookup(w, p.id);
+        for (const w of weekNums) pts += scoreWeekLookup(w, p.id);
         return {
           id: p.id,
           name: info.name,
@@ -983,7 +1014,7 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
       });
 
       const games: number[] = [];
-      for (let w = 1; w <= regWeeks; w++) {
+      for (const w of weekNums) {
         const cands = pickSummaries.map((p) => {
           const info = getPlayerInfo(players, p.id);
           return { id: p.id, pos: info.pos, elig: info.elig, pts: scoreWeekLookup(w, p.id) };
@@ -1017,13 +1048,14 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
       let dw = 0;
       let dl = 0;
       let dt = 0;
-      for (let w = 1; w <= regWeeks; w++) {
+      for (let wIdx = 0; wIdx < weekNums.length; wIdx++) {
+        const w = weekNums[wIdx];
         const oppId = weeklyOpp.get(d.owner)?.get(w);
         if (oppId == null) continue;
         const rival = byOwnerDraft.get(oppId);
         if (!rival) continue;
-        const myV = d.games[w - 1];
-        const oppV = rival.games[w - 1];
+        const myV = d.games[wIdx];
+        const oppV = rival.games[wIdx];
         if (myV > oppV) dw++;
         else if (myV < oppV) dl++;
         else dt++;
@@ -1050,7 +1082,7 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     const playerMedian = (pid: string) => {
       if (medianCache.has(pid)) return medianCache.get(pid)!;
       const sample: number[] = [];
-      for (let w = 1; w <= regWeeks; w++) {
+      for (const w of weekNums) {
         if (isPlaying(pid, w)) sample.push(scoreWeekLookup(w, pid));
       }
       const val = sample.length >= 3 ? round2(medianOf(sample)) : null;
@@ -1061,12 +1093,13 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     const details = new Map<number, InjuryEvent[]>();
     for (const rid of rids) details.set(rid, []);
 
-    for (let w = 1; w <= regWeeks; w++) {
+    for (const w of weekNums) {
       const wkInj = weeklyInjuries[String(w)] || {};
       if (!Object.keys(wkInj).length) continue;
-      for (const m of matchupsByWeek[w - 1] || []) {
+      for (const m of matchupsForWeek(w)) {
         const rid = m.roster_id;
         if (!baseById.has(rid)) continue;
+        const hasOpp = weeklyOpp.get(rid)?.has(w) ?? false;
         const oppPts = weeklyOppScores.get(rid)?.get(w) ?? 0;
         const rosterSet = new Set([...(m.players || []), ...(m.starters || [])].filter((x) => x && x !== '0'));
         const missing = new Map<string, { est: number; reason: string }>();
@@ -1103,7 +1136,7 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
           after: after.total,
           against: oppPts,
           gain,
-          flip: before.total <= oppPts && after.total > oppPts,
+          flip: hasOpp && before.total <= oppPts && after.total > oppPts,
           players: contributors.map((p) => ({
             id: p.id,
             name: getPlayerInfo(players, p.id).name,
@@ -1131,15 +1164,17 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
   }
 
   // Assemble ManagerData[]
-  const allPlayTotal = Math.max(1, (numTeams - 1) * regWeeks);
+  const allPlayTotal = Math.max(1, (numTeams - 1) * numWeeks);
   const managersOut: ManagerData[] = overallOrder.map((rid, idx) => {
     const t = baseById.get(rid)!;
     const apw = allPlayW.get(rid)!;
     const apl = allPlayL.get(rid)!;
     const apt = allPlayT.get(rid)!;
-    // Expected wins scale matches H2H wins (1 game/week) or 2x when league_average_match is active
+    // Expected wins scale matches played H2H games (plus weekly median games when league_average_match is active)
     const baseExpected = round2((apw + apt * 0.5) / Math.max(1, numTeams - 1));
-    const expectedWins = hasLeagueMedian ? round2(baseExpected * 2) : baseExpected;
+    const playedH2hWeeks = weeklyOpp.get(rid)!.size;
+    const h2hExpected = numWeeks > 0 ? round2(baseExpected * (playedH2hWeeks / numWeeks)) : 0;
+    const expectedWins = hasLeagueMedian ? round2(h2hExpected + baseExpected) : h2hExpected;
     const actualWinVal = t.wins + t.ties * 0.5;
     const luckDelta = round2(actualWinVal - expectedWins);
     const optPf = round2([...weeklyOpt.get(rid)!.values()].reduce((s, v) => s + v, 0));
@@ -1149,24 +1184,26 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     const weeksArr: WeekEntry[] = [];
     let cumW = 0;
     let recSeq = '';
-    for (let w = 1; w <= regWeeks; w++) {
+    for (const w of weekNums) {
       const pts = weeklyScores.get(rid)!.get(w) ?? 0;
-      const oppId = weeklyOpp.get(rid)!.get(w) ?? rid;
-      const oppTeamObj = baseById.get(oppId);
-      const oppPts = weeklyOppScores.get(rid)!.get(w) ?? 0;
-      const won = weeklyWon.get(rid)!.get(w) ?? false;
-      const tied = weeklyTied.get(rid)!.get(w) ?? false;
+      const hasOpp = weeklyOpp.get(rid)!.has(w);
+      const oppId = hasOpp ? weeklyOpp.get(rid)!.get(w)! : null;
+      const oppTeamObj = oppId != null ? baseById.get(oppId) : undefined;
+      const oppPts = hasOpp ? (weeklyOppScores.get(rid)!.get(w) ?? 0) : 0;
+      const won = hasOpp ? (weeklyWon.get(rid)!.get(w) ?? false) : false;
+      const tied = hasOpp ? (weeklyTied.get(rid)!.get(w) ?? false) : false;
       if (won) cumW += 1;
-      recSeq += tied ? 'T' : won ? 'W' : 'L';
+      recSeq += !hasOpp ? 'B' : tied ? 'T' : won ? 'W' : 'L';
       weeksArr.push({
         week: w,
         pts,
         oppPts,
         oppRosterId: oppId,
-        oppName: oppTeamObj?.displayName || `Team ${oppId}`,
-        oppTeam: oppTeamObj?.teamName || `Team ${oppId}`,
+        oppName: hasOpp ? oppTeamObj?.displayName || `Team ${oppId}` : 'BYE',
+        oppTeam: hasOpp ? oppTeamObj?.teamName || `Team ${oppId}` : 'Bye week',
         won,
         tied,
+        isBye: !hasOpp,
         cumWins: cumW,
         optPts: weeklyOpt.get(rid)!.get(w) ?? pts,
         benchLeft: weeklyBenchLeft.get(rid)!.get(w) ?? 0,
@@ -1176,12 +1213,13 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
     const bestWeek = weeksArr.reduce((a, b) => (b.pts > a.pts ? b : a), weeksArr[0]);
     const worstWeek = weeksArr.reduce((a, b) => (b.pts < a.pts ? b : a), weeksArr[0]);
 
-    // Longest streaks
+    // Longest streaks (bye weeks do not break or increment streaks)
     let maxW = 0;
     let maxL = 0;
     let cw = 0;
     let cl = 0;
     for (const ch of recSeq) {
+      if (ch === 'B') continue;
       if (ch === 'W') {
         cw++;
         cl = 0;
@@ -1301,7 +1339,7 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
       };
     };
 
-    const lastOppId = weeklyOpp.get(rid)!.get(regWeeks);
+    const lastOppId = weeklyOpp.get(rid)!.get(endWeek);
     const lastOpp = lastOppId != null ? baseById.get(lastOppId) : null;
     const seed = seedMap.get(rid)!;
 
@@ -1400,9 +1438,9 @@ export function computeWrappedBundle(raw: RawLeaguePayload): WrappedBundle {
       id: league.league_id,
       name: league.name,
       season: league.season,
-      numWeeks: regWeeks,
-      weeksCovered: `Weeks 1–${regWeeks}`,
-      asOfLabel: `${league.season} • Regular season (Weeks 1–${regWeeks})`,
+      numWeeks,
+      weeksCovered: `Weeks ${startWeek}–${endWeek}`,
+      asOfLabel: `${league.season} • Regular season (Weeks ${startWeek}–${endWeek})`,
       avatar: sleeperAvatarUrl(league.avatar),
       numTeams,
       playoffTeams,

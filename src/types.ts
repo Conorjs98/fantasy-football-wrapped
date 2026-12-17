@@ -21,11 +21,12 @@ export interface WeekEntry {
   week: number;
   pts: number;
   oppPts: number;
-  oppRosterId: number;
+  oppRosterId: number | null;
   oppName: string;
   oppTeam: string;
   won: boolean;
   tied: boolean;
+  isBye: boolean;
   cumWins: number;
   optPts: number;
   benchLeft: number;

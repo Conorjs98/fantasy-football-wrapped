@@ -17,6 +17,13 @@ export function buildFactSheetPrompt(bundle: WrappedBundle): string {
       season: league.season,
       weeks: league.numWeeks,
       numTeams: league.numTeams,
+      format: {
+        isBestBall: league.capabilities.isBestBall,
+        hasLeagueMedian: league.capabilities.hasLeagueMedian,
+        hasFaab: league.capabilities.hasFaab,
+        hasDivisions: league.capabilities.hasDivisions,
+        hasTrades: league.capabilities.hasTrades,
+      },
       totals: league.totals,
       records: league.records,
       divisions: league.divisions.map((d) => ({ name: d.name, record: d.record })),
@@ -94,7 +101,8 @@ RULES:
 1. Use ONLY numbers, names, and facts from the JSON fact sheet below. Never invent scores, records, players, or weeks.
 2. Roast-forward, punchy, and factual. No AI cliches, no em dashes, no exclamation mark spam, no filler.
 3. Give every manager a unique 2-4 word archetype title. Feel free to riff on their Sleeper team names.
-4. Return ONLY raw valid JSON matching this exact shape (no markdown code fence required, though tolerated):
+4. Respect league.format: skip bench points and lineup IQ when isBestBall is true, do not cite FAAB when hasFaab is false, and note that hasLeagueMedian leagues play two games per week.
+5. Return ONLY raw valid JSON matching this exact shape (no markdown code fence required, though tolerated):
 {
   "managers": {
     "<rosterId>": {
