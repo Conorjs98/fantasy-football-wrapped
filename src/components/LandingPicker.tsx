@@ -7,6 +7,7 @@ import {
   ChartNoAxesColumn,
   Check,
   ChevronRight,
+  LayoutGrid,
   Link2,
   Play,
   Shuffle,
@@ -28,6 +29,7 @@ interface LandingPickerProps {
   onOpenCustomize: () => void;
   onMultiverse: () => void;
   onSelectManager: (manager: ManagerData) => void;
+  onOpenProfile: (manager: ManagerData) => void;
   onPlayLeagueReel: () => void;
   onOpenHub: (tab: HubTab) => void;
 }
@@ -40,6 +42,7 @@ export function LandingPicker({
   onOpenCustomize,
   onMultiverse,
   onSelectManager,
+  onOpenProfile,
   onPlayLeagueReel,
   onOpenHub,
 }: LandingPickerProps) {
@@ -60,267 +63,260 @@ export function LandingPicker({
   }
 
   return (
-    <div className="pb-safe relative min-h-[100dvh] min-h-[100lvh] w-full overflow-x-hidden bg-[#101829] text-white">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div
-          className="absolute -right-24 top-10 h-[400px] w-[400px] rounded-full opacity-20 blur-3xl"
-          style={{ backgroundColor: '#00CEB8' }}
-        />
-        <div
-          className="absolute -left-24 top-1/3 h-[340px] w-[340px] rounded-full opacity-16 blur-3xl"
-          style={{ backgroundColor: '#38BDF8' }}
-        />
-        <svg viewBox="0 0 600 600" className="absolute -right-28 top-4 h-[440px] w-[440px] opacity-18">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <circle
-              key={i}
-              cx="300"
-              cy="300"
-              r={80 + i * 52}
-              fill="none"
-              stroke={i % 2 === 0 ? '#00CEB8' : '#38BDF8'}
-              strokeWidth={i % 2 === 0 ? 1.8 : 0.9}
-            />
-          ))}
-        </svg>
-        <div className="grain-overlay" />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(to bottom, #101829 0%, rgba(16,24,41,0) 12%, rgba(16,24,41,0) 88%, #101829 100%)',
-          }}
-        />
-      </div>
-
-      <div className="pt-safe relative z-10 mx-auto max-w-xl px-4 pb-10">
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mt-2 flex items-center justify-between gap-2"
-        >
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#0B1221] text-[#F4F7FC]">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b-2 border-[#20304F] bg-[#0B1221]/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <button
             type="button"
             onClick={onSwitchLeague}
-            className="sleeper-card inline-flex min-w-0 items-center gap-2 rounded-full py-1 pl-1.5 pr-3 transition hover:border-[#00CEB8]/50"
+            className="inline-flex min-w-0 items-center gap-2 rounded-full border-2 border-[#26395E] bg-[#141F35] py-1 pl-2 pr-3.5 text-left transition hover:border-[#00CEB8]"
           >
-            <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9EB3D6]" />
             <Avatar src={league.avatar} alt={league.name} size="xs" ringColor="#00CEB8" />
-            <span className="truncate font-display text-xs font-bold tracking-tight text-white">{league.name}</span>
+            <span className="truncate font-display text-xs font-black text-white">{league.name}</span>
           </button>
-          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#00CEB8]/30 bg-[#00CEB8]/12 px-2.5 py-1">
-            <WrappedBrandMark className="h-3.5 w-3.5" />
-            <span className="font-mono-stat text-[10px] font-bold uppercase tracking-wider text-[#00CEB8]">
-              WRAPPED &apos;{league.season.slice(-2)}
-            </span>
-          </div>
-        </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.08, duration: 0.55 }}
-          className="mt-7"
-        >
-          <div className="inline-flex items-center gap-2 font-mono-stat text-[11px] font-bold uppercase tracking-[0.2em] text-[#00CEB8]">
-            <span>FANTASY WRAPPED {league.season}</span>
-            <span className="h-1 w-1 rounded-full bg-[#38BDF8]" />
-            <span className="text-[#38BDF8]">{league.weeksCovered.toUpperCase()} RECAP</span>
-          </div>
-          <h1 className="mt-2 font-display text-[clamp(36px,11.5vw,46px)] font-black leading-[0.95] tracking-tight text-white sm:text-[56px]">
-            Your {league.season} season,
-            <br />
-            <span className="bg-gradient-to-r from-[#00CEB8] via-[#38BDF8] to-[#00CEB8] bg-clip-text text-transparent">
-              recapped.
-            </span>
-          </h1>
-          <p className="mt-3 max-w-md text-[14.5px] leading-relaxed text-slate-300/85">
-            See who stole the schedule, who bombed on waivers, and how every roster actually finished.
-          </p>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.18 }}
-          className="mt-5 flex flex-col gap-2.5"
-        >
-          <button
-            type="button"
-            aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
-            onClick={() => soundEngine.toggle()}
-            className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.99] ${
-              soundOn
-                ? 'border-[#00CEB8]/45 bg-[#00CEB8]/12 text-[#d9fff8]'
-                : 'border-[#00CEB8]/30 bg-[#15243b]/90 text-slate-200 hover:border-[#00CEB8]/55'
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span
-                className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                  soundOn ? 'bg-[#00CEB8] text-[#0B1120]' : 'bg-[#00CEB8]/16 text-[#2ce6c3]'
-                }`}
-              >
-                {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                {!soundOn && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-[#00CEB8]"
-                  />
-                )}
-              </span>
-              <span className="truncate text-xs font-semibold">
-                {soundOn ? 'Sound is on for stories' : 'Turn on sound before you play'}
-              </span>
-            </span>
-            <span
-              className={`shrink-0 rounded-full px-2.5 py-1 font-mono-stat text-[10px] font-bold uppercase tracking-wider ${
-                soundOn ? 'bg-[#00CEB8]/20 text-[#2ce6c3]' : 'bg-[#00CEB8] text-[#0B1120]'
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
+              onClick={() => soundEngine.toggle()}
+              className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 font-mono-stat text-[10px] font-bold uppercase transition ${
+                soundOn
+                  ? 'border-[#00CEB8] bg-[#00CEB8] text-[#0B1221]'
+                  : 'border-[#26395E] bg-[#141F35] text-[#C9D8F0] hover:border-[#00CEB8]'
               }`}
             >
-              {soundOn ? 'Mute' : 'Sound on'}
-            </span>
-          </button>
+              {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{soundOn ? 'Sound on' : 'Sound off'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onPlayLeagueReel}
-            className="group flex w-full items-center justify-between rounded-[22px] bg-gradient-to-r from-[#00CEB8] to-[#1DD3D3] px-5 py-4 text-[#0B1120] shadow-[0_14px_38px_rgba(0,206,184,0.28)] transition hover:brightness-105 active:scale-[0.985]"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0E1628] text-[#00CEB8]">
-                <Play className="ml-0.5 h-5 w-5 fill-current" />
-              </div>
-              <div className="text-left">
-                <div className="font-display text-base font-extrabold leading-tight">Play the league reel</div>
-                <div className="font-mono-stat text-[11px] font-semibold text-[#0B1120]/75">
-                  {chapterCount} chapters • All {league.numTeams} teams
-                </div>
-              </div>
+            <div className="hidden items-center gap-1.5 rounded-full border border-[#00CEB8] bg-[#00CEB8]/15 px-2.5 py-1 sm:inline-flex">
+              <WrappedBrandMark className="h-3.5 w-3.5" />
+              <span className="font-mono-stat text-[10px] font-bold uppercase tracking-wider text-[#00CEB8]">
+                WRAPPED &apos;{league.season.slice(-2)}
+              </span>
             </div>
-            <ChevronRight className="h-5 w-5 transition group-hover:translate-x-1" />
-          </button>
+          </div>
+        </div>
+      </header>
 
-          <button
-            type="button"
-            onClick={onMultiverse}
-            className="flex items-center gap-3 rounded-[20px] border border-sky-300/30 bg-gradient-to-r from-[#243968] to-[#18243d] px-4 py-3 text-left transition hover:border-sky-200 active:scale-[.98]"
+      {/* Top Sleeper Midnight Hero Band */}
+      <section className="mx-auto max-w-6xl px-4 pb-12 pt-9 sm:px-6">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="lg:col-span-7"
           >
-            <Shuffle className="shrink-0 text-sky-300" size={22} />
-            <span className="flex-1">
-              <span className="block font-display text-base font-bold">Explore the Multiverse</span>
-              <span className="block text-xs text-slate-300">Swap schedules, change starters, or undo trades.</span>
-            </span>
-            <ChevronRight size={19} className="shrink-0 text-sky-200" />
-          </button>
+            <div className="font-mono-stat text-[11px] font-bold uppercase tracking-[0.18em] text-[#00CEB8]">
+              FANTASY WRAPPED {league.season} · {league.weeksCovered.toUpperCase()}
+            </div>
+            <h1 className="font-display-wide mt-2 text-[clamp(38px,9vw,64px)] text-white">
+              {league.name},
+              <br />
+              <span className="text-[#00CEB8]">recapped.</span>
+            </h1>
+            <p className="mt-3 max-w-lg text-[15px] font-medium leading-relaxed text-[#B5C6E0]">
+              Watch the full league highlight reel or jump straight into any team&apos;s story and X-ready Card Studio.
+            </p>
 
-          <div className="grid grid-cols-4 gap-1.5">
-            {(
-              [
-                ['trades', 'Trades', ArrowLeftRight, '#2ce6c3'],
-                ['power', 'Rankings', ChartNoAxesColumn, '#a6a4ff'],
-                ['awards', 'Awards', Trophy, '#ffd67c'],
-                ['standings', 'Standings', BarChart3, '#52caff'],
-              ] as const
-            ).map(([tab, label, Icon, color]) => (
+            {/* Primary Actions */}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
-                key={tab}
-                onClick={() => onOpenHub(tab)}
-                className="sleeper-card-solid flex flex-col items-center gap-2 rounded-2xl py-3 font-display text-xs font-bold transition hover:border-[#00CEB8]/50 active:scale-95"
-              >
-                <Icon size={19} color={color} />
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={handleCopyLeagueLink}
-              className="sleeper-card flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-100 transition hover:border-[#00CEB8]/40"
-            >
-              {copiedLink ? <Check size={14} className="text-[#00CEB8]" /> : <Link2 size={14} className="text-[#00CEB8]" />}
-              {copiedLink ? 'League link copied' : 'Share league link'}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenCustomize}
-              className="sleeper-card flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-100 transition hover:border-[#00CEB8]/40"
-            >
-              <Sparkles size={14} className="text-amber-300" />
-              {customCopyApplied ? 'Custom AI roasts on' : 'Customize with AI'}
-            </button>
-          </div>
-        </motion.div>
-
-        <div className="mt-8">
-          <div className="mb-3 flex items-center justify-between px-0.5">
-            <h2 className="font-mono-stat text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              PICK YOUR STORY
-            </h2>
-            <span className="font-mono-stat text-[10px] text-[#00CEB8]">{league.numTeams} TEAMS</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {managers.map((m, idx) => (
-              <motion.button
-                key={m.rosterId}
                 type="button"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.22 + idx * 0.025 }}
-                onClick={() => onSelectManager(m)}
-                className="sleeper-card-solid group relative flex flex-col justify-between overflow-hidden rounded-[20px] p-3.5 text-left transition hover:border-[#00CEB8]/45 hover:bg-[#1E2A44] active:scale-[0.97]"
+                onClick={onPlayLeagueReel}
+                className="group inline-flex items-center gap-3 rounded-full border-2 border-[#0B1221] bg-[#00CEB8] py-3.5 pl-4 pr-6 text-[#0B1221] transition hover:brightness-105 active:scale-[0.985]"
+                style={{ boxShadow: '4px 4px 0 #040812' }}
               >
-                <div
-                  className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-14 blur-xl transition group-hover:opacity-30"
-                  style={{ backgroundColor: m.copy.accent }}
-                />
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0B1221] text-[#00CEB8]">
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
+                </span>
+                <span className="text-left">
+                  <span className="block font-display text-sm font-black uppercase leading-tight">
+                    Play league reel
+                  </span>
+                  <span className="block font-mono-stat text-[10px] font-bold opacity-80">
+                    {chapterCount} chapters · {league.numTeams} teams
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+              </button>
 
-                <div className="flex items-start justify-between gap-2">
-                  <Avatar src={m.avatar} alt={m.teamName} size="md" ringColor={m.copy.accent} />
+              <button
+                type="button"
+                onClick={onMultiverse}
+                className="inline-flex items-center gap-2 rounded-full border-2 border-[#26395E] bg-[#141F35] px-5 py-3.5 font-display text-xs font-black uppercase text-white transition hover:border-[#38BDF8]"
+              >
+                <Shuffle className="h-4 w-4 text-[#38BDF8]" />
+                Multiverse
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyLeagueLink}
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#26395E] bg-[#141F35] px-4 py-3.5 font-display text-xs font-black uppercase text-white transition hover:border-[#00CEB8]"
+              >
+                {copiedLink ? <Check size={14} className="text-[#00CEB8]" /> : <Link2 size={14} className="text-[#00CEB8]" />}
+                {copiedLink ? 'Copied' : 'Share link'}
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenCustomize}
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#26395E] bg-[#141F35] px-4 py-3.5 font-display text-xs font-black uppercase text-white transition hover:border-[#FFD166]"
+              >
+                <Sparkles size={14} className="text-[#FFD166]" />
+                {customCopyApplied ? 'AI roasts on' : 'AI roasts'}
+              </button>
+            </div>
+          </motion.div>
+
+          {/* 4 Solid Color-Blocked League Stat Tiles */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.08 }}
+            className="grid grid-cols-2 gap-3 text-[#0B1221] lg:col-span-5"
+          >
+            {[
+              ['TOTAL POINTS', Math.round(league.totals.totalPoints).toLocaleString(), `${league.numWeeks} weeks`, '#00CEB8'],
+              ['ROSTER MOVES', String(league.totals.totalMoves), `${league.numTeams} managers`, '#38BDF8'],
+              ['COMPLETED TRADES', String(league.totals.totalTrades), 'Full replays ready', '#A78BFA'],
+              ['REJECTED WAIVERS', String(league.totals.totalFailedWaivers), 'Outbid receipts', '#FFD166'],
+            ].map(([k, v, sub, bg]) => (
+              <div key={k} className="sleeper-ink-card rounded-[18px] p-4" style={{ backgroundColor: bg }}>
+                <div className="font-mono-stat text-[9.5px] font-bold uppercase opacity-75">{k}</div>
+                <div className="font-display-wide mt-1 text-3xl">{v}</div>
+                <div className="mt-1 text-[11px] font-bold opacity-80">{sub}</div>
+              </div>
+            ))}
+          </motion.div>
+        </div>
+
+        {/* Secondary League Hub Tabs */}
+        <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {(
+            [
+              ['trades', 'Trade Desk', ArrowLeftRight, '#00CEB8'],
+              ['power', 'Power Rankings', ChartNoAxesColumn, '#A78BFA'],
+              ['awards', 'League Awards', Trophy, '#FFD166'],
+              ['standings', 'Standings', BarChart3, '#38BDF8'],
+            ] as const
+          ).map(([tab, label, Icon, color]) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => onOpenHub(tab)}
+              className="sleeper-card-solid flex items-center justify-between rounded-[16px] px-4 py-3 text-left font-display text-xs font-black uppercase text-white transition hover:-translate-y-0.5 hover:border-[#00CEB8]"
+            >
+              <span className="flex items-center gap-2.5">
+                <Icon size={17} color={color} />
+                {label}
+              </span>
+              <ChevronRight className="h-4 w-4 text-[#7D94BA]" />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Crisp Sleeper Ice Band: Team Roster Picker */}
+      <section className="border-t-4 border-[#00CEB8] bg-[#EEF4FB] py-12 text-[#0B1221]">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <div>
+              <div className="font-mono-stat text-[11px] font-bold uppercase tracking-[0.16em] text-[#0B1221]/55">
+                EVERY MANAGER&apos;S WRAPPED
+              </div>
+              <h2 className="font-display-wide mt-1 text-3xl">Pick your team</h2>
+            </div>
+            <span className="rounded-full border-2 border-[#0B1221] bg-[#00CEB8] px-3 py-1 font-mono-stat text-[10px] font-extrabold uppercase text-[#0B1221]">
+              {league.numTeams} TEAMS
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {managers.map((m, idx) => (
+              <motion.div
+                key={m.rosterId}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.04 + idx * 0.02 }}
+                className="sleeper-ink-card flex flex-col justify-between rounded-[20px] bg-white p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar src={m.avatar} alt={m.teamName} size="md" ringColor="#0B1221" />
+                    <div className="min-w-0">
+                      <div className="truncate font-display text-base font-black leading-tight text-[#0B1221]">
+                        {m.teamName}
+                      </div>
+                      <div className="mt-0.5 truncate font-mono-stat text-[11px] font-bold text-[#0B1221]/55">
+                        @{m.displayName}
+                        {m.coOwners.length > 0 ? ` +${m.coOwners.length}` : ''}
+                      </div>
+                    </div>
+                  </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 font-mono-stat text-[10px] font-bold ${
-                      m.inPlayoffs ? 'bg-[#00CEB8]/18 text-[#00CEB8]' : 'bg-slate-400/14 text-slate-300'
+                    className={`shrink-0 rounded-full border border-[#0B1221] px-2.5 py-0.5 font-mono-stat text-[10px] font-extrabold ${
+                      m.inPlayoffs ? 'bg-[#00CEB8] text-[#0B1221]' : 'bg-[#EEF4FB] text-[#0B1221]/75'
                     }`}
                   >
-                    {m.ties ? `${m.wins}–${m.losses}–${m.ties}` : `${m.wins}–${m.losses}`}
+                    {m.ties ? `${m.wins}-${m.losses}-${m.ties}` : `${m.wins}-${m.losses}`}
                   </span>
                 </div>
 
-                <div className="mt-3">
-                  <div className="line-clamp-2 font-display text-[15px] font-extrabold leading-tight text-white">
-                    {m.teamName}
-                  </div>
-                  <div className="mt-0.5 truncate text-[11px] text-slate-400">
-                    @{m.displayName}
-                    {m.coOwners.length > 0 ? ` +${m.coOwners.length}` : ''}
-                  </div>
-                  <div className="mt-2 flex items-center justify-between border-t border-[#94B3FD]/12 pt-2 font-mono-stat text-[9px] uppercase tracking-wider text-slate-400">
-                    <span className="truncate">{m.division ? `${m.division} • #${m.seed}` : `Seed #${m.seed}`}</span>
+                {/* Mini 14-week W/L bar */}
+                <div className="my-3.5 flex gap-0.5">
+                  {m.weeks.map((w) => (
                     <span
-                      className="font-bold transition group-hover:translate-x-0.5"
-                      style={{ color: m.copy.accent }}
-                    >
-                      OPEN
-                    </span>
-                  </div>
+                      key={w.week}
+                      className="h-2 flex-1 rounded-[2px]"
+                      style={{
+                        backgroundColor: w.tied ? '#94A3B8' : w.won ? '#00CEB8' : '#FF5A79',
+                      }}
+                    />
+                  ))}
                 </div>
-              </motion.button>
+
+                <div className="mb-3.5 flex items-center justify-between font-mono-stat text-[10px] font-bold uppercase text-[#0B1221]/65">
+                  <span>{m.division ? `${m.division} · #${m.seed}` : `Seed #${m.seed}`}</span>
+                  <span>PF {m.pfOfficial.toFixed(1)}</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onSelectManager(m)}
+                    className="flex items-center justify-center gap-1.5 rounded-full border-2 border-[#0B1221] bg-[#0B1221] py-2 font-display text-[11px] font-black uppercase text-[#00CEB8] transition hover:brightness-110"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Story
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(m)}
+                    className="flex items-center justify-center gap-1.5 rounded-full border-2 border-[#0B1221] bg-[#EEF4FB] py-2 font-display text-[11px] font-black uppercase text-[#0B1221] transition hover:bg-[#00CEB8]"
+                  >
+                    <LayoutGrid className="h-3 w-3" />
+                    Cards
+                  </button>
+                </div>
+              </motion.div>
             ))}
           </div>
-        </div>
 
-        <footer className="mt-9 border-t border-[#94B3FD]/12 pt-5 text-center">
-          <div className="font-mono-stat text-[10px] uppercase tracking-[0.18em] text-slate-400">
-            {league.asOfLabel}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">
-            League #{league.id} • Unofficial fan project. Not affiliated with Sleeper or the NFL.
-          </div>
-        </footer>
-      </div>
+          <footer className="mt-12 border-t-2 border-[#0B1221]/12 pt-5 text-center">
+            <div className="font-mono-stat text-[10px] font-bold uppercase tracking-[0.18em] text-[#0B1221]/55">
+              {league.asOfLabel}
+            </div>
+            <div className="mt-1 text-[11px] font-semibold text-[#0B1221]/50">
+              League #{league.id} · Unofficial fan project. Not affiliated with Sleeper or the NFL.
+            </div>
+          </footer>
+        </div>
+      </section>
     </div>
   );
 }

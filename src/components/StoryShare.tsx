@@ -81,22 +81,22 @@ export function StoryShare({ spec, onClose }: { spec: ShareCardSpec; onClose: ()
             autoFocus
             aria-label="Close share preview"
             onClick={onClose}
-            className="rounded-full bg-white/10 p-2"
+            className="rounded-full border border-[#0B1221]/20 bg-white p-2 text-[#0B1221]"
           >
             <X size={18} />
           </button>
         </div>
         {preview ? (
-          <img src={preview} alt="Preview of this story slide" className="mx-auto rounded-xl" />
+          <img src={preview} alt="Preview of this story slide" className="mx-auto rounded-xl border-2 border-[#0B1221]" />
         ) : (
           !error && (
-            <p role="status" className="py-10 text-center text-slate-300">
+            <p role="status" className="py-10 text-center font-mono-stat text-xs font-bold uppercase text-[#0B1221]/65">
               Preparing image...
             </p>
           )
         )}
         {error && (
-          <p role="alert" className="text-center text-sm text-slate-200">
+          <p role="alert" className="text-center text-sm font-semibold text-[#0B1221]">
             {error}
           </p>
         )}
@@ -120,7 +120,7 @@ export function StoryShare({ spec, onClose }: { spec: ShareCardSpec; onClose: ()
           </button>
         )}
         {file && !native && (
-          <p className="text-center text-xs text-slate-300">
+          <p className="text-center text-xs font-medium text-[#0B1221]/65">
             You can also press and hold the image to save it.
           </p>
         )}

@@ -8,6 +8,7 @@ import { LandingPicker } from './components/LandingPicker';
 import { StoryEngine } from './components/StoryEngine';
 import { buildManagerSlides } from './components/ManagerSlides';
 import { buildLeagueReelSlides } from './components/LeagueReelSlides';
+import { ManagerProfileHub } from './components/ManagerProfileHub';
 import { DraftRoom } from './components/DraftRoom';
 import { Multiverse } from './components/Multiverse';
 import { LeagueHub } from './components/LeagueHub';
@@ -19,6 +20,7 @@ type AppView =
   | { kind: 'draft'; rosterId: number | null }
   | { kind: 'multiverse'; rosterId: number | null }
   | { kind: 'manager'; rosterId: number; initialSlide?: string }
+  | { kind: 'profile'; rosterId: number }
   | { kind: 'league-reel'; initialSlide?: string }
   | { kind: 'hub'; tab: HubTab; medianMode?: boolean };
 
@@ -40,9 +42,9 @@ function resolveViewFromUrl(dataset: LeagueDataset): AppView {
         m.displayName.toLowerCase() === teamParam
     );
     if (match) {
-      return viewParam === 'multiverse'
-        ? { kind: 'multiverse', rosterId: match.rosterId }
-        : { kind: 'manager', rosterId: match.rosterId, initialSlide: slideParam };
+      if (viewParam === 'multiverse') return { kind: 'multiverse', rosterId: match.rosterId };
+      if (viewParam === 'profile') return { kind: 'profile', rosterId: match.rosterId };
+      return { kind: 'manager', rosterId: match.rosterId, initialSlide: slideParam };
     }
   }
   if (viewParam === 'multiverse') return { kind: 'multiverse', rosterId: null };
@@ -77,7 +79,8 @@ function syncUrl(leagueId: string | null, dataset: LeagueDataset | null, view: A
   }
   if (view.kind === 'draft') url.searchParams.set('view', 'draft');
   if (view.kind === 'multiverse') url.searchParams.set('view', 'multiverse');
-  if (view.kind === 'manager' || view.kind === 'multiverse' || view.kind === 'draft') {
+  if (view.kind === 'profile') url.searchParams.set('view', 'profile');
+  if (view.kind === 'manager' || view.kind === 'profile' || view.kind === 'multiverse' || view.kind === 'draft') {
     const m = dataset.managers.find((x) => x.rosterId === view.rosterId);
     if (m) url.searchParams.set('team', m.slug);
   } else if (view.kind === 'league-reel') {
@@ -112,7 +115,7 @@ export function App() {
       const savedCustom = loadSavedCustomCopy(leagueId);
       const finalBundle = savedCustom ? applyCustomCopy(computed, savedCustom).bundle : computed;
       setBundle(finalBundle);
-      document.title = `${finalBundle.dataset.league.name} • ${finalBundle.dataset.league.season} Fantasy Wrapped`;
+      document.title = `${finalBundle.dataset.league.name} · ${finalBundle.dataset.league.season} Fantasy Wrapped`;
 
       setView(preserveUrlView ? resolveViewFromUrl(finalBundle.dataset) : { kind: 'landing' });
     } catch (err) {
@@ -124,7 +127,6 @@ export function App() {
     }
   }, []);
 
-  // Auto-load league if ?league=ID is present in the URL
   useEffect(() => {
     const initialLeague = new URLSearchParams(window.location.search).get('league')?.trim();
     if (initialLeague && /^\d{10,22}$/.test(initialLeague)) {
@@ -134,7 +136,9 @@ export function App() {
 
   useEffect(() => {
     if (!bundle) return;
-    if (view.kind === 'manager' || view.kind === 'multiverse') setLastTeam(view.rosterId);
+    if (view.kind === 'manager' || view.kind === 'profile' || view.kind === 'multiverse') {
+      setLastTeam(view.rosterId);
+    }
     syncUrl(bundle.dataset.league.id, bundle.dataset, view);
     window.scrollTo(0, 0);
   }, [bundle, view]);
@@ -143,6 +147,12 @@ export function App() {
     soundEngine.enterStory();
     soundEngine.playSlideAdvance(0);
     setView({ kind: 'manager', rosterId: manager.rosterId, initialSlide });
+  }, []);
+
+  const openProfile = useCallback((manager: ManagerData) => {
+    soundEngine.unlock();
+    soundEngine.playTap();
+    setView({ kind: 'profile', rosterId: manager.rosterId });
   }, []);
 
   const openLeagueReel = useCallback((initialSlide?: string) => {
@@ -172,21 +182,22 @@ export function App() {
   }, []);
 
   const activeManager =
-    bundle && view.kind === 'manager'
+    bundle && (view.kind === 'manager' || view.kind === 'profile')
       ? bundle.dataset.managers.find((m) => m.rosterId === view.rosterId) || null
       : null;
 
   const managerSlides = useMemo(() => {
-    if (!bundle || !activeManager) return [];
+    if (!bundle || !activeManager || view.kind !== 'manager') return [];
     return buildManagerSlides({
       manager: activeManager,
       bundle,
       onSwitchManager: goHome,
+      onOpenProfile: () => openProfile(activeManager),
       onOpenRankings: () => openHub('power'),
       onOpenAwards: () => openHub('awards'),
       onOpenDraftRoom: (rosterId) => setView({ kind: 'draft', rosterId }),
     });
-  }, [activeManager, bundle, goHome, openHub]);
+  }, [activeManager, bundle, goHome, openHub, openProfile, view.kind]);
 
   const leagueReelSlides = useMemo(() => {
     if (!bundle) return [];
@@ -203,7 +214,7 @@ export function App() {
   }
 
   const { dataset } = bundle;
-  const seasonLabel = `FANTASY WRAPPED ${dataset.league.season} • ${dataset.league.weeksCovered}`;
+  const seasonLabel = `FANTASY WRAPPED ${dataset.league.season} · ${dataset.league.weeksCovered}`;
 
   if (view.kind === 'draft') {
     return (
@@ -225,6 +236,22 @@ export function App() {
         activeId={view.rosterId}
         onHome={goHome}
         onPick={(rosterId) => setView({ kind: 'multiverse', rosterId })}
+      />
+    );
+  }
+
+  if (view.kind === 'profile' && activeManager) {
+    return (
+      <ManagerProfileHub
+        manager={activeManager}
+        bundle={bundle}
+        onSelectManager={(m) => openProfile(m)}
+        onWatchStory={(m) => openManager(m)}
+        onBackToLeague={goHome}
+        onSwitchLeague={switchLeague}
+        onOpenMultiverse={(rosterId) => setView({ kind: 'multiverse', rosterId })}
+        onOpenDraft={(rosterId) => setView({ kind: 'draft', rosterId })}
+        onOpenHub={(tab) => openHub(tab)}
       />
     );
   }
@@ -288,6 +315,7 @@ export function App() {
         dataset={dataset}
         customCopyApplied={bundle.customCopyApplied}
         onSelectManager={(m) => openManager(m)}
+        onOpenProfile={(m) => openProfile(m)}
         onPlayLeagueReel={() => openLeagueReel()}
         onOpenHub={(tab) => openHub(tab)}
       />

@@ -21,6 +21,7 @@ export interface StorySlideConfig {
   award?: { category: string; recipient: string; photo: string | null; stat: string; unit: string };
   lightChrome?: boolean;
   ambientColor?: string;
+  portalColor?: string;
   shareCard?: ShareCardSpec;
   render: () => React.ReactNode;
 }
@@ -51,8 +52,8 @@ function Page({ slide, first }: { slide: StorySlideConfig; first: boolean }) {
         page.style.width = `${100 / scale}%`;
         page.style.height = `${h / scale}px`;
         const needed = content.scrollHeight;
-        if (needed <= h / scale + 1 || scale <= 0.74) break;
-        scale = Math.max(0.74, Math.min(scale - 0.02, h / (needed + 10)));
+        if (needed <= h / scale + 1 || scale <= 0.78) break;
+        scale = Math.max(0.78, Math.min(scale - 0.02, h / (needed + 10)));
       }
       page.style.transform = `scale(${scale})`;
     }
@@ -106,8 +107,12 @@ export function StoryEngine({
 
   const stage = useRef<HTMLDivElement>(null);
   const [shareSpec, setShareSpec] = useState<ShareCardSpec | null>(null);
+  const [wiping, setWiping] = useState(false);
+  const wipeTimerRef = useRef<number | null>(null);
 
   const currentSlide = slides[currentIndex] || slides[0];
+  const nextSlide = currentIndex < slides.length - 1 ? slides[currentIndex + 1] : null;
+  const nextPortalColor = nextSlide ? nextSlide.portalColor || nextSlide.ambientColor || '#00CEB8' : null;
 
   function openShare() {
     if (currentSlide.shareCard) {
@@ -150,7 +155,10 @@ export function StoryEngine({
   useEffect(() => soundEngine.subscribe(setSoundOn), []);
   useEffect(() => {
     soundEngine.enterStory();
-    return () => soundEngine.leaveStory();
+    return () => {
+      soundEngine.leaveStory();
+      if (wipeTimerRef.current) window.clearTimeout(wipeTimerRef.current);
+    };
   }, []);
 
   const pointerDownTimeRef = useRef(0);
@@ -160,18 +168,11 @@ export function StoryEngine({
   const lastFrameRef = useRef<number | null>(null);
 
   const isLight = Boolean(currentSlide?.lightChrome);
-  const effectivePaused = !!shareSpec || hidden || paused || holding || currentSlide?.durationMs === null;
+  const effectivePaused = !!shareSpec || hidden || paused || holding || wiping || currentSlide?.durationMs === null;
 
-  const goTo = useCallback(
-    (nextIdx: number) => {
-      if (nextIdx < 0) {
-        lastFrameRef.current = null;
-        elapsedRef.current = 0;
-        setProgress(0);
-        return;
-      }
-      if (nextIdx >= slides.length) return;
-      setDirection(nextIdx > currentIndex ? 1 : -1);
+  const commitSlide = useCallback(
+    (nextIdx: number, dir: number) => {
+      setDirection(dir);
       setCurrentIndex(nextIdx);
       lastFrameRef.current = null;
       elapsedRef.current = 0;
@@ -183,15 +184,40 @@ export function StoryEngine({
       }
       onSlideChange?.(nextIdx);
     },
-    [currentIndex, slides.length, onSlideChange]
+    [slides.length, onSlideChange]
+  );
+
+  const goTo = useCallback(
+    (nextIdx: number, usePortal = false) => {
+      if (wiping) return;
+      if (nextIdx < 0) {
+        lastFrameRef.current = null;
+        elapsedRef.current = 0;
+        setProgress(0);
+        return;
+      }
+      if (nextIdx >= slides.length) return;
+      const forward = nextIdx > currentIndex;
+
+      if (usePortal && forward && !reducedMotion && nextIdx === currentIndex + 1 && nextPortalColor) {
+        setWiping(true);
+        wipeTimerRef.current = window.setTimeout(() => {
+          setWiping(false);
+          commitSlide(nextIdx, 1);
+        }, 310);
+        return;
+      }
+      commitSlide(nextIdx, forward ? 1 : -1);
+    },
+    [wiping, currentIndex, slides.length, reducedMotion, nextPortalColor, commitSlide]
   );
 
   const goNext = useCallback(() => {
-    if (currentIndex < slides.length - 1) goTo(currentIndex + 1);
+    if (currentIndex < slides.length - 1) goTo(currentIndex + 1, true);
   }, [currentIndex, slides.length, goTo]);
 
   const goPrev = useCallback(() => {
-    if (currentIndex > 0) goTo(currentIndex - 1);
+    if (currentIndex > 0) goTo(currentIndex - 1, false);
     else {
       lastFrameRef.current = null;
       elapsedRef.current = 0;
@@ -227,7 +253,8 @@ export function StoryEngine({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (shareSpec || (e.target instanceof Element && e.target.closest('select, dialog'))) return;
-      if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.closest('button,a,input,select')) return;
+      if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.closest('button,a,input,select'))
+        return;
       if (e.key === 'ArrowRight' || e.key === 'Enter') {
         e.preventDefault();
         goNext();
@@ -298,30 +325,25 @@ export function StoryEngine({
 
   const awardCount = slides.filter((s) => s.award).length;
   const awardNumber = slides.slice(0, currentIndex + 1).filter((s) => s.award).length;
-  const chromeText = isLight ? 'text-[#0E1628]' : 'text-white';
-  const chromeSub = isLight ? 'text-[#475569]' : 'text-slate-300/75';
+  const chromeText = isLight ? 'text-[#0B1221]' : 'text-[#F4F7FC]';
+  const chromeSub = isLight ? 'text-[#0B1221]/65' : 'text-[#B5C6E0]';
   const chromeBtn = isLight
-    ? 'bg-[#0E1628]/10 hover:bg-[#0E1628]/18 text-[#0E1628]'
-    : 'bg-[#1C2944]/75 hover:bg-[#263759] text-white border border-[#94B3FD]/18';
-  const trackBg = isLight ? 'bg-[#0E1628]/15' : 'bg-white/20';
-  const completedBg = isLight ? 'bg-[#0E1628]' : 'bg-white';
-  const trackFill = isLight ? 'bg-[#00A896]' : 'bg-[#00CEB8]';
+    ? 'bg-[#0B1221]/10 hover:bg-[#0B1221]/20 text-[#0B1221] border border-[#0B1221]/20'
+    : 'bg-[#141F35] hover:bg-[#1D2D4D] text-[#F4F7FC] border border-[#26395E]';
+  const trackBg = isLight ? 'bg-[#0B1221]/18' : 'bg-white/22';
+  const completedBg = isLight ? 'bg-[#0B1221]' : 'bg-[#F4F7FC]';
+  const trackFill = isLight ? 'bg-[#0B1221]' : 'bg-[#00CEB8]';
+
+  const showPortalButton = Boolean(nextPortalColor && currentSlide.durationMs !== null);
 
   return (
-    <div className="relative flex h-[100dvh] w-full select-none items-center justify-center overflow-hidden bg-[#0A101F]">
-      <div
-        className="pointer-events-none absolute inset-0 hidden opacity-32 blur-3xl transition-colors duration-700 sm:block"
-        style={{
-          background: `radial-gradient(circle at 50% 45%, ${currentSlide?.ambientColor || '#00CEB8'}55 0%, transparent 62%)`,
-        }}
-      />
-
+    <div className="relative flex h-[100dvh] w-full select-none items-center justify-center overflow-hidden bg-[#070C17]">
       <button
         type="button"
         aria-label="Previous slide"
         onClick={goPrev}
         disabled={currentIndex === 0}
-        className="z-30 mr-5 hidden h-12 w-12 items-center justify-center rounded-full border border-[#94B3FD]/20 bg-[#182238]/85 text-white backdrop-blur-md transition hover:border-[#00CEB8]/50 hover:bg-[#202D47] disabled:opacity-20 sm:flex"
+        className="z-30 mr-5 hidden h-12 w-12 items-center justify-center rounded-full border-2 border-[#26395E] bg-[#141F35] text-white transition hover:border-[#00CEB8] disabled:opacity-20 sm:flex"
       >
         <ChevronLeft className="h-6 w-6" />
       </button>
@@ -336,30 +358,27 @@ export function StoryEngine({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
         onPointerLeave={handlePointerCancel}
-        className="story-stage relative h-[100dvh] w-full overflow-hidden bg-[#101829] sm:h-[min(860px,93dvh)] sm:w-[min(430px,92vw)] sm:rounded-[34px] sm:border sm:border-[#94B3FD]/18 sm:shadow-[0_32px_90px_rgba(4,9,20,0.9)]"
+        className="story-stage relative h-[100dvh] w-full overflow-hidden bg-[#0B1221] sm:h-[min(850px,93dvh)] sm:w-[min(420px,92vw)] sm:rounded-[32px] sm:border-2 sm:border-[#26395E] sm:shadow-[0_28px_80px_rgba(2,6,16,0.92)]"
       >
         <AnimatePresence initial={false} mode="sync" custom={direction}>
           <motion.div
             key={currentSlide.id}
             custom={direction}
-            initial={
-              reducedMotion
-                ? false
-                : { opacity: 0, y: direction > 0 ? 22 : -22, scale: direction > 0 ? 1.015 : 0.985 }
-            }
-            animate={{ opacity: 1, y: 0, scale: 1, zIndex: 2 }}
+            initial={reducedMotion ? false : { opacity: 0, y: direction > 0 ? 14 : -14 }}
+            animate={{ opacity: 1, y: 0, zIndex: 2 }}
             exit={
               reducedMotion
                 ? { opacity: 0, transition: { duration: 0 } }
-                : { opacity: 0, y: direction > 0 ? -18 : 18, scale: 0.98, zIndex: 1, pointerEvents: 'none' }
+                : { opacity: 0, zIndex: 1, pointerEvents: 'none' }
             }
-            transition={{ duration: reducedMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
             className="absolute inset-0 h-full w-full"
           >
             <Page slide={currentSlide} first={currentIndex === 0} />
           </motion.div>
         </AnimatePresence>
 
+        {/* Top Chrome */}
         <motion.div
           animate={{ opacity: holding ? 0.15 : 1 }}
           transition={{ duration: 0.2 }}
@@ -375,7 +394,7 @@ export function StoryEngine({
                   type="button"
                   data-no-story-tap="true"
                   aria-label={`Jump to ${s.label}`}
-                  onClick={() => goTo(idx)}
+                  onClick={() => goTo(idx, false)}
                   aria-current={active ? 'step' : undefined}
                   className={`story-segment pointer-events-auto h-[3.5px] flex-1 cursor-pointer overflow-hidden rounded-full ${trackBg}`}
                 >
@@ -400,17 +419,19 @@ export function StoryEngine({
                   src={headerAvatar}
                   alt={headerTitle}
                   crossOrigin={headerAvatar.includes('sleepercdn.com') ? 'anonymous' : undefined}
-                  className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/25"
+                  className={`h-8 w-8 shrink-0 rounded-[10px] border-2 object-cover ${
+                    isLight ? 'border-[#0B1221]' : 'border-[#00CEB8]'
+                  }`}
                 />
               )}
               <div className="min-w-0">
-                <div className={`truncate font-display text-xs font-bold leading-tight ${chromeText}`}>
+                <div className={`truncate font-display text-xs font-black leading-tight ${chromeText}`}>
                   {headerTitle}
                 </div>
-                <div className={`truncate font-mono-stat text-[10px] uppercase tracking-wider ${chromeSub}`}>
+                <div className={`truncate font-mono-stat text-[10px] font-bold uppercase tracking-wider ${chromeSub}`}>
                   {currentSlide.award
                     ? `League Honors · ${awardNumber} of ${awardCount}`
-                    : `${currentIndex + 1}/${slides.length} • ${currentSlide.label}`}
+                    : `${currentIndex + 1}/${slides.length} · ${currentSlide.label}`}
                 </div>
               </div>
             </div>
@@ -422,9 +443,9 @@ export function StoryEngine({
                 aria-label="Share slide as image"
                 title="Share slide as image"
                 onClick={openShare}
-                className={`flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition ${chromeBtn}`}
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${chromeBtn}`}
               >
-                <Share className="h-4 w-4" />
+                <Share className="h-3.5 w-3.5" />
               </button>
               {currentSlide.durationMs !== null && (
                 <button
@@ -432,7 +453,7 @@ export function StoryEngine({
                   data-no-story-tap="true"
                   aria-label={paused ? 'Play story' : 'Pause story'}
                   onClick={() => setPaused((p) => !p)}
-                  className={`flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition ${chromeBtn}`}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full transition ${chromeBtn}`}
                 >
                   {paused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
                 </button>
@@ -443,11 +464,11 @@ export function StoryEngine({
                 aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
                 title={soundOn ? 'Mute theme music' : 'Play theme music'}
                 onClick={() => setSoundOn(soundEngine.toggle())}
-                className={`relative flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition ${
+                className={`relative flex h-8 w-8 items-center justify-center rounded-full transition ${
                   soundOn
                     ? isLight
-                      ? 'bg-[#00A896]/20 text-[#007565] ring-1 ring-[#00A896]/50'
-                      : 'border border-[#00CEB8]/50 bg-[#00CEB8]/20 text-[#2ce6c3]'
+                      ? 'border border-[#0B1221] bg-[#0B1221] text-[#00CEB8]'
+                      : 'border border-[#00CEB8] bg-[#00CEB8] text-[#0B1221]'
                     : chromeBtn
                 }`}
               >
@@ -455,7 +476,7 @@ export function StoryEngine({
                 {!soundOn && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#00CEB8] ring-2 ring-[#101829]"
+                    className="pointer-events-none absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#00CEB8] ring-2 ring-[#0B1221]"
                   />
                 )}
               </button>
@@ -464,7 +485,7 @@ export function StoryEngine({
                 data-no-story-tap="true"
                 aria-label="Back to league picker"
                 onClick={onClose}
-                className={`flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition ${chromeBtn}`}
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${chromeBtn}`}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -472,15 +493,38 @@ export function StoryEngine({
           </div>
         </motion.div>
 
+        {/* Signature Corner Portal Square Wipe */}
+        {showPortalButton && nextPortalColor && (
+          <button
+            type="button"
+            data-no-story-tap="true"
+            aria-label={`Next: ${nextSlide?.label || 'slide'}`}
+            onClick={goNext}
+            className={`absolute bottom-4 right-4 z-30 h-10 w-10 -rotate-6 rounded-[11px] border-2 border-[#0B1221] transition-transform hover:scale-110 ${
+              wiping ? 'portal-wipe-active' : ''
+            }`}
+            style={{
+              backgroundColor: nextPortalColor,
+              boxShadow: isLight ? '3px 3px 0 #0B1221' : '3px 3px 0 #00CEB8',
+            }}
+          />
+        )}
+
         {currentIndex === 0 && (
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: holding ? 0 : 0.72 }}
+            animate={{ opacity: holding ? 0 : 0.85 }}
             transition={{ delay: 0.65, duration: 0.4 }}
-            className="pb-safe pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center"
+            className="pb-safe pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center pr-12"
           >
-            <span className="rounded-full bg-white/10 px-3.5 py-1 font-mono-stat text-[10px] uppercase tracking-[0.18em] text-white/80 backdrop-blur-sm">
-              Tap right to continue • Hold to pause
+            <span
+              className={`rounded-full px-3.5 py-1 font-mono-stat text-[10px] font-bold uppercase tracking-[0.16em] ${
+                isLight
+                  ? 'border border-[#0B1221]/25 bg-[#0B1221] text-[#00CEB8]'
+                  : 'border border-[#26395E] bg-[#141F35] text-[#F4F7FC]'
+              }`}
+            >
+              Tap right to continue · Hold to pause
             </span>
           </motion.div>
         )}
@@ -495,7 +539,7 @@ export function StoryEngine({
         aria-label="Next slide"
         onClick={goNext}
         disabled={currentIndex === slides.length - 1}
-        className="z-30 ml-5 hidden h-12 w-12 items-center justify-center rounded-full border border-[#94B3FD]/20 bg-[#182238]/85 text-white backdrop-blur-md transition hover:border-[#00CEB8]/50 hover:bg-[#202D47] disabled:opacity-20 sm:flex"
+        className="z-30 ml-5 hidden h-12 w-12 items-center justify-center rounded-full border-2 border-[#26395E] bg-[#141F35] text-white transition hover:border-[#00CEB8] disabled:opacity-20 sm:flex"
       >
         <ChevronRight className="h-6 w-6" />
       </button>

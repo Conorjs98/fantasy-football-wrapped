@@ -58,36 +58,36 @@ export function LeagueHub({
       : [{ title: 'LEAGUE STANDINGS', list: managers }];
 
   return (
-    <div className="pb-safe min-h-[100dvh] w-full bg-[#101829] text-white">
-      <div className="pt-safe sticky top-0 z-30 border-b border-[#94B3FD]/14 bg-[#101829]/92 px-4 pb-3 backdrop-blur-xl">
+    <div className="pb-safe min-h-[100dvh] w-full bg-[#0B1221] text-[#F4F7FC]">
+      <div className="pt-safe sticky top-0 z-30 border-b-2 border-[#20304F] bg-[#0B1221]/95 px-4 pb-3 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="sleeper-card flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-white transition hover:border-[#00CEB8]/40"
+            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#26395E] bg-[#141F35] px-3 py-1.5 font-mono-stat text-[11px] font-bold uppercase text-white transition hover:border-[#00CEB8]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Home
           </button>
           <div className="min-w-0 text-center">
-            <div className="truncate font-display text-sm font-extrabold text-white">
+            <div className="truncate font-display text-sm font-black uppercase text-white">
               {tab === 'awards' ? 'League awards' : league.name}
             </div>
-            <div className="whitespace-nowrap font-mono-stat text-[10px] uppercase tracking-wider text-[#00CEB8]">
-              {league.season} WRAPPED • {league.weeksCovered.toUpperCase()}
+            <div className="whitespace-nowrap font-mono-stat text-[10px] font-bold uppercase tracking-wider text-[#00CEB8]">
+              {league.season} WRAPPED · {league.weeksCovered.toUpperCase()}
             </div>
           </div>
           <div className="w-16" />
         </div>
 
-        <div className="mx-auto mt-3 grid max-w-2xl grid-cols-4 gap-1 rounded-2xl border border-[#94B3FD]/12 bg-[#182238] p-1">
+        <div className="mx-auto mt-3 grid max-w-2xl grid-cols-4 gap-1 rounded-full border-2 border-[#26395E] bg-[#141F35] p-1">
           {(['awards', 'standings', 'power', 'trades'] as const).map((k) => (
             <button
               type="button"
               key={k}
               onClick={() => onTab(k)}
               aria-pressed={tab === k}
-              className="rounded-xl py-3 font-display text-[12px] font-bold text-slate-300 aria-pressed:bg-[#00ceb8] aria-pressed:text-[#0b1120]"
+              className="rounded-full py-2 font-display text-[11.5px] font-black uppercase text-[#9EB3D6] transition aria-pressed:bg-[#00ceb8] aria-pressed:text-[#0b1221]"
             >
               {{ awards: 'Awards', standings: 'Standings', power: 'Rankings', trades: 'Trades' }[k]}
             </button>
