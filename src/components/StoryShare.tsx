@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Share, X } from 'lucide-react';
 import { renderSlideCardBlob, type ShareCardSpec } from '../utils/posterCanvas';
+import { trackEvent } from '../utils/metrics';
 
 export function StoryShare({ spec, onClose }: { spec: ShareCardSpec; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -54,6 +55,7 @@ export function StoryShare({ spec, onClose }: { spec: ShareCardSpec; onClose: ()
     setSharing(true);
     try {
       await navigator.share({ files: [file] });
+      trackEvent({ event: 'card_exported', detail: 'slide_share', format: 'story' });
       onClose();
     } catch (e) {
       if ((e as Error).name !== 'AbortError') {
@@ -108,7 +110,12 @@ export function StoryShare({ spec, onClose }: { spec: ShareCardSpec; onClose: ()
                 Share image
               </button>
             )}
-            <a className="share-action" download={file.name} href={preview}>
+            <a
+              className="share-action"
+              download={file.name}
+              href={preview}
+              onClick={() => trackEvent({ event: 'card_exported', detail: 'slide_save', format: 'story' })}
+            >
               <Download size={18} />
               Save image
             </a>

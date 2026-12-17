@@ -9,6 +9,7 @@ import {
 } from '../utils/studioCardCanvas';
 import { StudioCardPreview } from './CardStudio';
 import { Avatar } from './Avatar';
+import { trackEvent } from '../utils/metrics';
 
 interface ManagerProfileHubProps {
   manager: ManagerData;
@@ -105,6 +106,13 @@ export function ManagerProfileHub({
       a.click();
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      trackEvent({
+        event: 'card_exported',
+        leagueId: league.id,
+        season: league.season,
+        detail: 'studio_download',
+        format: `${style}:${aspect}`,
+      });
     } finally {
       setDownloading(null);
     }

@@ -13,11 +13,12 @@ import {
 } from '../engine/sleeperApi';
 import { Avatar } from './Avatar';
 import { WrappedBrandMark } from './PositionBadge';
+import type { LeagueEntrySource } from '../utils/metrics';
 
 interface HomeGateProps {
   loadingStep: string | null;
   error: string | null;
-  onSelectLeague: (leagueId: string) => void;
+  onSelectLeague: (leagueId: string, source: LeagueEntrySource) => void;
 }
 
 const DEFAULT_SEASONS = ['2026', '2025'];
@@ -201,7 +202,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
 
     const directId = extractLeagueId(trimmed);
     if (directId) {
-      onSelectLeague(directId);
+      onSelectLeague(directId, 'league_id');
       return;
     }
 
@@ -422,7 +423,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
                         key={lg.league_id}
                         type="button"
                         disabled={Boolean(blockedReason)}
-                        onClick={() => onSelectLeague(lg.league_id)}
+                        onClick={() => onSelectLeague(lg.league_id, 'username')}
                         className={`sleeper-card-solid flex w-full items-center gap-3.5 rounded-[18px] p-3.5 text-left transition ${
                           blockedReason
                             ? 'cursor-not-allowed opacity-55'

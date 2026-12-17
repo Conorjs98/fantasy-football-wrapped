@@ -15,6 +15,12 @@ import { LeagueHub } from './components/LeagueHub';
 import { CustomCopyModal } from './components/CustomCopyModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { soundEngine } from './utils/sound';
+import {
+  trackEvent,
+  trackLeagueError,
+  trackLeagueLoaded,
+  type LeagueEntrySource,
+} from './utils/metrics';
 
 const DEFAULT_TITLE = 'Fantasy Football Wrapped for Sleeper';
 const LEAGUE_ID_RE = /^\d{10,22}$/;
@@ -141,6 +147,7 @@ function AppContent() {
   const historyModeRef = useRef<HistorySyncMode>('replace');
   const bundleRef = useRef<WrappedBundle | null>(null);
   const loadReqRef = useRef(0);
+  const lastTrackedViewRef = useRef<string | null>(null);
 
   useEffect(() => {
     bundleRef.current = bundle;
@@ -155,7 +162,8 @@ function AppContent() {
     async (
       leagueId: string,
       preserveUrlView = false,
-      historyMode: HistorySyncMode = preserveUrlView ? 'replace' : 'push'
+      historyMode: HistorySyncMode = preserveUrlView ? 'replace' : 'push',
+      source: LeagueEntrySource = 'url'
     ) => {
       const reqId = ++loadReqRef.current;
       setLoadError(null);
@@ -174,11 +182,14 @@ function AppContent() {
         historyModeRef.current = historyMode;
         setBundle(finalBundle);
         document.title = `${finalBundle.dataset.league.name} · ${finalBundle.dataset.league.season} Fantasy Wrapped`;
+        trackLeagueLoaded(finalBundle.dataset, source);
 
         setView(preserveUrlView ? resolveViewFromUrl(finalBundle.dataset) : { kind: 'landing' });
       } catch (err) {
         if (reqId !== loadReqRef.current) return;
-        setLoadError((err as Error).message || 'Could not load this league.');
+        const msg = (err as Error).message || 'Could not load this league.';
+        trackLeagueError(leagueId, msg);
+        setLoadError(msg);
         setBaseBundle(null);
         setBundle(null);
       } finally {
@@ -193,7 +204,7 @@ function AppContent() {
   useEffect(() => {
     const initialLeague = new URLSearchParams(window.location.search).get('league')?.trim();
     if (initialLeague && LEAGUE_ID_RE.test(initialLeague)) {
-      void loadLeague(initialLeague, true, 'replace');
+      void loadLeague(initialLeague, true, 'replace', 'url');
     }
   }, [loadLeague]);
 
@@ -220,7 +231,7 @@ function AppContent() {
         return;
       }
 
-      void loadLeague(nextLeague, true, 'replace');
+      void loadLeague(nextLeague, true, 'replace', 'url');
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -236,6 +247,20 @@ function AppContent() {
     historyModeRef.current = 'replace';
     syncUrl(bundle.dataset.league.id, bundle.dataset, view, mode);
     window.scrollTo(0, 0);
+
+    if (view.kind !== 'landing') {
+      const viewLabel = view.kind === 'hub' ? `hub:${view.tab}` : view.kind;
+      const trackKey = `${bundle.dataset.league.id}:${getViewKey(view)}`;
+      if (lastTrackedViewRef.current !== trackKey) {
+        lastTrackedViewRef.current = trackKey;
+        trackEvent({
+          event: 'view_opened',
+          leagueId: bundle.dataset.league.id,
+          season: bundle.dataset.league.season,
+          detail: viewLabel,
+        });
+      }
+    }
   }, [bundle, view]);
 
   const openManager = useCallback(
@@ -324,7 +349,11 @@ function AppContent() {
   const renderContent = () => {
     if (!bundle || !baseBundle) {
       return (
-        <HomeGate loadingStep={loadingStep} error={loadError} onSelectLeague={(id) => void loadLeague(id, false)} />
+        <HomeGate
+          loadingStep={loadingStep}
+          error={loadError}
+          onSelectLeague={(id, source) => void loadLeague(id, false, 'push', source)}
+        />
       );
     }
 
@@ -438,7 +467,16 @@ function AppContent() {
           <CustomCopyModal
             bundle={bundle}
             baseBundle={baseBundle}
-            onApply={(next) => setBundle(next)}
+            onApply={(next) => {
+              setBundle(next);
+              if (next.customCopyApplied) {
+                trackEvent({
+                  event: 'ai_copy_applied',
+                  leagueId: dataset.league.id,
+                  season: dataset.league.season,
+                });
+              }
+            }}
             onClose={() => setCustomizeOpen(false)}
           />
         )}

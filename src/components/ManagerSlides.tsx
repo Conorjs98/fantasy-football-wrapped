@@ -23,6 +23,7 @@ import { AnimatedNumber } from './AnimatedNumber';
 import { PositionBadge } from './PositionBadge';
 import { LuckContext } from './PeerRanks';
 import { waiverSlide } from './WaiverSlide';
+import { trackEvent } from '../utils/metrics';
 import { Activity } from './Activity';
 import { personalDeals } from './TradeDesk';
 import { LeagueSpread } from './LeagueLab';
@@ -177,6 +178,13 @@ function FinaleCardStudioSlide({
           text: `${manager.teamName} (${formatRec(manager)}) · ${manager.copy.archetype}`,
           files: [file],
         });
+        trackEvent({
+          event: 'card_exported',
+          leagueId: league.id,
+          season: league.season,
+          detail: 'poster_share',
+          format: `${style}:${targetAspect}`,
+        });
       } else {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -186,6 +194,13 @@ function FinaleCardStudioSlide({
         a.click();
         a.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+        trackEvent({
+          event: 'card_exported',
+          leagueId: league.id,
+          season: league.season,
+          detail: 'poster_save',
+          format: `${style}:${targetAspect}`,
+        });
       }
       setSheet(null);
     } catch {
