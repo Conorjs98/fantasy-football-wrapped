@@ -91,7 +91,7 @@ export function StoryShare({ spec, onClose }: { spec: ShareCardSpec; onClose: ()
         ) : (
           !error && (
             <p role="status" className="py-10 text-center text-slate-300">
-              Rendering 1080×1920 card...
+              Preparing image...
             </p>
           )
         )}

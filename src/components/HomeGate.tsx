@@ -19,7 +19,7 @@ interface HomeGateProps {
   onSelectLeague: (leagueId: string) => void;
 }
 
-const SEASONS = ['2026', '2025'];
+const SEASON = '2026';
 
 function leagueFormatTags(lg: SleeperLeague): string[] {
   const tags: string[] = [];
@@ -37,13 +37,12 @@ function leagueFormatTags(lg: SleeperLeague): string[] {
 
 export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) {
   const [query, setQuery] = useState('');
-  const [season, setSeason] = useState(SEASONS[0]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [foundUser, setFoundUser] = useState<SleeperUser | null>(null);
   const [leagues, setLeagues] = useState<SleeperLeague[]>([]);
 
-  async function runSearch(nextSeason = season) {
+  async function runSearch() {
     const trimmed = query.trim();
     if (!trimmed) return;
     setSearchError(null);
@@ -64,32 +63,15 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
         return;
       }
       setFoundUser(user);
-      const list = await getUserLeagues(user.user_id, nextSeason);
+      const list = await getUserLeagues(user.user_id, SEASON);
       setLeagues(list);
       if (!list.length) {
-        setSearchError(`No ${nextSeason} NFL leagues found for @${user.display_name}. Try switching seasons.`);
+        setSearchError(`No ${SEASON} NFL leagues found for @${user.display_name}.`);
       }
     } catch {
       setSearchError('Could not reach Sleeper right now. Check your connection and try again.');
     } finally {
       setSearching(false);
-    }
-  }
-
-  async function handleSeasonSwitch(nextSeason: string) {
-    setSeason(nextSeason);
-    if (foundUser) {
-      setSearching(true);
-      setSearchError(null);
-      try {
-        const list = await getUserLeagues(foundUser.user_id, nextSeason);
-        setLeagues(list);
-        if (!list.length) {
-          setSearchError(`No ${nextSeason} NFL leagues found for @${foundUser.display_name}.`);
-        }
-      } finally {
-        setSearching(false);
-      }
     }
   }
 
@@ -121,18 +103,10 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
               SLEEPER WRAPPED
             </span>
           </div>
-          <div className="flex rounded-full border border-[#94B3FD]/20 bg-[#182238] p-0.5">
-            {SEASONS.map((yr) => (
-              <button
-                key={yr}
-                type="button"
-                onClick={() => handleSeasonSwitch(yr)}
-                aria-pressed={season === yr}
-                className="rounded-full px-3 py-1 font-mono-stat text-[11px] font-bold text-slate-300 transition aria-pressed:bg-[#00CEB8] aria-pressed:text-[#0B1120]"
-              >
-                {yr}
-              </button>
-            ))}
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#00CEB8]/30 bg-[#00CEB8]/12 px-2.5 py-1">
+            <span className="font-mono-stat text-[10px] font-bold uppercase tracking-wider text-[#00CEB8]">
+              WRAPPED &apos;26
+            </span>
           </div>
         </motion.div>
 
@@ -203,7 +177,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
             ) : (
               <>
                 <Search className="h-4 w-4" />
-                Find my {season} leagues
+                Find my {SEASON} leagues
               </>
             )}
           </button>
@@ -228,7 +202,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
               <div className="flex items-center gap-2">
                 <Avatar src={sleeperAvatarUrl(foundUser.avatar)} alt={foundUser.display_name} size="xs" />
                 <span className="font-mono-stat text-[11px] font-bold uppercase tracking-[0.14em] text-slate-300">
-                  @{foundUser.display_name} • {season}
+                  @{foundUser.display_name} • {SEASON}
                 </span>
               </div>
               <span className="font-mono-stat text-[10px] text-[#00CEB8]">{leagues.length} LEAGUES</span>
@@ -273,13 +247,12 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
           </motion.div>
         )}
 
-        <div className="mt-10 grid grid-cols-3 gap-2">
+        <div className="mt-10 grid grid-cols-2 gap-2.5">
           {[
-            ['100% Client-Side', 'Fetched straight from Sleeper in your browser'],
-            ['Shareable Links', 'Drop one URL in your league group chat'],
-            ['1080×1920 Cards', 'Instant poster and slide image exports'],
+            ['Nothing stored', 'No sign-in or password. Reads your league straight from Sleeper.'],
+            ['Shareable links', 'Drop one link in your league group chat so everyone sees their own story.'],
           ].map(([head, sub]) => (
-            <div key={head} className="sleeper-card rounded-2xl p-3">
+            <div key={head} className="sleeper-card rounded-2xl p-3.5">
               <div className="font-display text-xs font-extrabold text-[#00CEB8]">{head}</div>
               <div className="mt-1 text-[11px] leading-snug text-slate-400">{sub}</div>
             </div>

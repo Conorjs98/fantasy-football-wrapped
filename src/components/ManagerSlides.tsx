@@ -439,7 +439,7 @@ function FinalePosterSlide({
                 Poster saved
               </>
             ) : sharing ? (
-              <>Generating 1080×1920 poster...</>
+              <>Generating poster...</>
             ) : (
               <>
                 <Share2 className="h-4 w-4" />
