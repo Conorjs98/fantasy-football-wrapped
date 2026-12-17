@@ -529,7 +529,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
               [
                 '01 · ZERO SIGN-IN',
                 'Reads straight from Sleeper',
-                'No passwords, accounts, or data stored. Enter your Sleeper username or paste a League ID.',
+                'No passwords, accounts, or personal data stored. Enter your Sleeper username or paste a League ID.',
                 '#00CEB8',
               ],
               [
@@ -553,7 +553,10 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
           </div>
 
           <footer className="mt-10 border-t-2 border-[#0B1221]/12 pt-5 text-center font-mono-stat text-[11px] font-bold uppercase tracking-wider text-[#0B1221]/55">
-            Unofficial fan project. Not affiliated with Sleeper or the NFL.
+            <p>Unofficial fan project. Not affiliated with Sleeper or the NFL.</p>
+            <p className="mt-1.5 text-[10px] font-semibold tracking-normal normal-case text-[#0B1221]/45">
+              Uses cookie-less, anonymous usage analytics. No accounts, cookies, or personal data stored.
+            </p>
           </footer>
         </div>
       </section>
