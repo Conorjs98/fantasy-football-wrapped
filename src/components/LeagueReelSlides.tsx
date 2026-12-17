@@ -5,7 +5,7 @@ import type { StorySlideConfig } from './StoryEngine';
 import { KineticBackground } from './KineticBackground';
 import { Avatar } from './Avatar';
 import { AnimatedNumber } from './AnimatedNumber';
-import { SleeperWrappedMark } from './PositionBadge';
+import { WrappedBrandMark } from './PositionBadge';
 import { allPlayScene } from './LeagueLab';
 import { leagueMedianSlides } from './LeagueMedian';
 import { recordSlides, seasonSlides } from './Records';
@@ -172,9 +172,9 @@ export function buildLeagueReelSlides({
               animate={{ opacity: 1, y: 0 }}
               className="sleeper-card inline-flex items-center gap-2 rounded-full px-3 py-1"
             >
-              <SleeperWrappedMark className="h-3.5 w-3.5" />
+              <WrappedBrandMark className="h-3.5 w-3.5" />
               <span className="font-mono-stat text-[10px] font-bold uppercase tracking-[0.2em] text-[#00CEB8]">
-                SLEEPER LEAGUE REEL • {league.weeksCovered.toUpperCase()}
+                LEAGUE REEL • {league.weeksCovered.toUpperCase()}
               </span>
             </motion.div>
 

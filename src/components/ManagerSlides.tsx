@@ -18,7 +18,7 @@ import type { StorySlideConfig } from './StoryEngine';
 import { KineticBackground } from './KineticBackground';
 import { Avatar } from './Avatar';
 import { AnimatedNumber } from './AnimatedNumber';
-import { PositionBadge, SleeperWrappedMark } from './PositionBadge';
+import { PositionBadge, WrappedBrandMark } from './PositionBadge';
 import { renderWrappedPosterBlob } from '../utils/posterCanvas';
 import { LuckContext } from './PeerRanks';
 import { waiverSlide } from './WaiverSlide';
@@ -270,8 +270,8 @@ function FinalePosterSlide({
         navigator.canShare({ files: [file] })
       ) {
         await navigator.share({
-          title: `${manager.teamName} • ${league.season} Sleeper Wrapped`,
-          text: `My ${league.season} Sleeper Wrapped archetype: ${manager.copy.archetype} (${formatRec(manager)}). ${shareUrl}`,
+          title: `${manager.teamName} • ${league.season} Fantasy Wrapped`,
+          text: `My ${league.season} Fantasy Wrapped archetype: ${manager.copy.archetype} (${formatRec(manager)}). ${shareUrl}`,
           files: [file],
         });
       } else {
@@ -322,7 +322,7 @@ function FinalePosterSlide({
 
           <div className="mb-2 flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#00CEB8] px-2.5 py-0.5 font-mono-stat text-[9.5px] font-extrabold uppercase tracking-wider text-[#0B1120]">
-              SLEEPER • {league.season} WRAPPED
+              FANTASY WRAPPED • {league.season}
             </span>
             <span className="font-mono-stat text-[10px] uppercase tracking-wider text-slate-300/75">
               {manager.inPlayoffs ? `${manager.hasBye ? 'BYE' : 'PLAYOFFS'} • #${manager.seed}` : `OUT • #${manager.seed}`}
@@ -502,7 +502,7 @@ export function buildManagerSlides({
   const { dataset } = bundle;
   const { league, managers } = dataset;
   const accent = manager.copy.accent;
-  const seasonLabel = `SLEEPER ${league.season} • ${league.weeksCovered}`;
+  const seasonLabel = `FANTASY WRAPPED ${league.season} • ${league.weeksCovered}`;
 
   const luckBg =
     manager.luckDelta <= -0.5 ? 'verdict-cursed' : manager.luckDelta >= 0.5 ? 'verdict-blessed' : 'verdict-even';
@@ -510,7 +510,7 @@ export function buildManagerSlides({
   const luckColor = manager.luckDelta <= -0.5 ? '#FF7597' : manager.luckDelta >= 0.5 ? '#00CEB8' : '#FBBF24';
 
   const glowUpLabel = (() => {
-    if (!manager.prevSeason) return `${league.season} SLEEPER SEASON`;
+    if (!manager.prevSeason) return `${league.season} FANTASY SEASON`;
     if (manager.prevSeason.wasChampion) return `DEFENDING ${manager.prevSeason.season} CHAMPION`;
     if (manager.prevSeason.wasRunnerUp) return `${manager.prevSeason.season} RUNNER-UP • REVENGE TOUR`;
     const diff = manager.wins - manager.prevSeason.wins;
@@ -561,9 +561,9 @@ export function buildManagerSlides({
               transition={{ delay: 0.1 }}
               className="sleeper-card inline-flex items-center gap-2 rounded-full px-3 py-1"
             >
-              <SleeperWrappedMark className="h-3.5 w-3.5" />
+              <WrappedBrandMark className="h-3.5 w-3.5" />
               <span className="font-mono-stat text-[10px] font-bold uppercase tracking-[0.18em] text-[#00CEB8]">
-                SLEEPER • {league.weeksCovered}
+                FANTASY WRAPPED • {league.weeksCovered}
               </span>
             </motion.div>
 
@@ -685,7 +685,7 @@ export function buildManagerSlides({
               animate={{ opacity: 1, y: 0 }}
               className="font-mono-stat text-[11px] font-bold uppercase tracking-[0.2em] text-[#38BDF8]"
             >
-              {league.numWeeks} WEEKS OF SLEEPER SCORING
+              {league.numWeeks} WEEKS OF REGULAR-SEASON SCORING
             </motion.div>
 
             <div className="mt-2 flex items-end justify-between gap-3">
@@ -1482,7 +1482,7 @@ export function buildManagerSlides({
             animate={{ opacity: 1, y: 0 }}
             className="font-mono-stat text-[10px] font-bold uppercase tracking-[0.24em] text-slate-400"
           >
-            YOUR OFFICIAL {league.season} SLEEPER PERSONA
+            YOUR {league.season} SEASON PERSONA
           </motion.div>
 
           <motion.div

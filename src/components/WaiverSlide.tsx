@@ -120,7 +120,7 @@ export function waiverSlide(manager: ManagerData, bundle: WrappedBundle, dataset
       quote: manager.copy.waiverLine,
       avatar: best.photo,
       leagueName,
-      seasonLabel: `SLEEPER ${season} • ${weeksCovered}`,
+      seasonLabel: `FANTASY WRAPPED ${season} • ${weeksCovered}`,
     },
     render: () => (
       <div className="relative flex h-full flex-col justify-between px-5 pb-6 pt-22">

@@ -36,15 +36,13 @@ export function PositionBadge({ pos, size = 'xs' }: PositionBadgeProps) {
   );
 }
 
-export function SleeperWrappedMark({ className = 'h-4 w-4' }: { className?: string }) {
+export function WrappedBrandMark({ className = 'h-4 w-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M19.8 6.4C14.7 7 11.1 11.7 11.8 16.8c.5 4.1 3.7 7.2 7.7 7.9-1.4.6-2.9 1-4.5 1-6 0-10.8-4.8-10.8-10.8S9 4.1 15 4.1c1.8 0 3.4.4 4.8 1.2v1.1z"
-        fill="#00CEB8"
-      />
-      <circle cx="21.5" cy="10.2" r="2.2" fill="#38BDF8" />
-      <circle cx="23.2" cy="16.5" r="1.3" fill="#00CEB8" />
+      <rect x="4" y="15" width="4.5" height="9" rx="2.25" fill="#38BDF8" />
+      <rect x="11.5" y="10" width="4.5" height="14" rx="2.25" fill="#00CEB8" />
+      <rect x="19" y="5" width="4.5" height="19" rx="2.25" fill="#00CEB8" />
+      <path d="M8.5 4.2 10 6.8 12.6 8.3 10 9.8 8.5 12.4 7 9.8 4.4 8.3 7 6.8 8.5 4.2Z" fill="#FBBF24" />
     </svg>
   );
 }

@@ -11,7 +11,7 @@ import {
   type SleeperUser,
 } from '../engine/sleeperApi';
 import { Avatar } from './Avatar';
-import { SleeperWrappedMark } from './PositionBadge';
+import { WrappedBrandMark } from './PositionBadge';
 
 interface HomeGateProps {
   loadingStep: string | null;
@@ -98,9 +98,9 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
           className="mt-2 flex items-center justify-between"
         >
           <div className="sleeper-card inline-flex items-center gap-2 rounded-full px-3 py-1.5">
-            <SleeperWrappedMark className="h-4 w-4" />
+            <WrappedBrandMark className="h-4 w-4" />
             <span className="font-mono-stat text-[10px] font-bold uppercase tracking-wider text-[#00CEB8]">
-              SLEEPER WRAPPED
+              FANTASY WRAPPED
             </span>
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#00CEB8]/30 bg-[#00CEB8]/12 px-2.5 py-1">
@@ -258,6 +258,10 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
             </div>
           ))}
         </div>
+
+        <footer className="mt-8 text-center text-[11px] text-slate-500">
+          Unofficial fan project. Not affiliated with Sleeper or the NFL.
+        </footer>
       </div>
     </div>
   );

@@ -428,7 +428,7 @@ export function scheduleScene(team: Team, bundle: WrappedBundle): StorySlideConf
         value: record(m.scenario.alternate),
       })),
       leagueName: league.name,
-      seasonLabel: `SLEEPER ${league.season} • ${league.weeksCovered}`,
+      seasonLabel: `FANTASY WRAPPED ${league.season} • ${league.weeksCovered}`,
     },
     render: () => (
       <div className="relative flex h-full flex-col justify-between px-5">

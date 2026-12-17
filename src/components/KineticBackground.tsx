@@ -301,7 +301,7 @@ export function KineticBackground({
           />
           <div className="absolute -left-10 top-14 -rotate-6 select-none overflow-hidden whitespace-nowrap opacity-[0.06]">
             <div className="animate-marquee-left font-display text-[72px] font-black tracking-tight text-[#00CEB8]">
-              WAIVER CLAIM • FAAB BID • TRADE ACCEPTED • SLEEPER WIRE • WAIVER CLAIM • FAAB BID • TRADE ACCEPTED •
+              WAIVER CLAIM • FAAB BID • TRADE ACCEPTED • WAIVER WIRE • WAIVER CLAIM • FAAB BID • TRADE ACCEPTED •
             </div>
           </div>
           <div className="absolute -left-10 bottom-20 rotate-3 select-none overflow-hidden whitespace-nowrap opacity-[0.05]">

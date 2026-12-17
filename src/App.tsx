@@ -112,7 +112,7 @@ export function App() {
       const savedCustom = loadSavedCustomCopy(leagueId);
       const finalBundle = savedCustom ? applyCustomCopy(computed, savedCustom).bundle : computed;
       setBundle(finalBundle);
-      document.title = `${finalBundle.dataset.league.name} • ${finalBundle.dataset.league.season} Sleeper Wrapped`;
+      document.title = `${finalBundle.dataset.league.name} • ${finalBundle.dataset.league.season} Fantasy Wrapped`;
 
       setView(preserveUrlView ? resolveViewFromUrl(finalBundle.dataset) : { kind: 'landing' });
     } catch (err) {
@@ -203,7 +203,7 @@ export function App() {
   }
 
   const { dataset } = bundle;
-  const seasonLabel = `SLEEPER ${dataset.league.season} • ${dataset.league.weeksCovered}`;
+  const seasonLabel = `FANTASY WRAPPED ${dataset.league.season} • ${dataset.league.weeksCovered}`;
 
   if (view.kind === 'draft') {
     return (

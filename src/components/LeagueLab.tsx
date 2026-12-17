@@ -116,7 +116,7 @@ export function allPlayScene(dataset: LeagueDataset): StorySlideConfig {
         { label: `#${dataset.league.numTeams} ${last.teamName}`, sub: `@${last.displayName}`, value: allPlayRecord(last) },
       ],
       leagueName: dataset.league.name,
-      seasonLabel: `SLEEPER ${dataset.league.season} • ${dataset.league.weeksCovered}`,
+      seasonLabel: `FANTASY WRAPPED ${dataset.league.season} • ${dataset.league.weeksCovered}`,
     },
     render: () => <AllPlayView dataset={dataset} best={best} last={last} />,
   };

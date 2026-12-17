@@ -158,6 +158,55 @@ export interface RawLeaguePayload {
 }
 
 const API = 'https://api.sleeper.app/v1';
+const SESSION_CACHE_PREFIX = 'ffw_sleeper_v1:';
+const SESSION_CACHE_TTL_MS = 5 * 60 * 1000;
+
+interface CachedEntry<T> {
+  ts: number;
+  data: T;
+}
+
+type CachedSleeperLeague = Omit<RawLeaguePayload, 'players' | 'weeklyStats' | 'weeklyInjuries'>;
+
+function readSessionCache<T>(key: string): T | null {
+  if (typeof window === 'undefined' || !window.sessionStorage) return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_CACHE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedEntry<T>;
+    if (!parsed || typeof parsed.ts !== 'number' || Date.now() - parsed.ts > SESSION_CACHE_TTL_MS) {
+      window.sessionStorage.removeItem(SESSION_CACHE_PREFIX + key);
+      return null;
+    }
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCache<T>(key: string, data: T): void {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  const fullKey = SESSION_CACHE_PREFIX + key;
+  const serialized = JSON.stringify({ ts: Date.now(), data } satisfies CachedEntry<T>);
+  try {
+    window.sessionStorage.setItem(fullKey, serialized);
+  } catch {
+    // Evict older ffw_sleeper_v1 entries and retry once if sessionStorage is near quota
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < window.sessionStorage.length; i++) {
+        const k = window.sessionStorage.key(i);
+        if (k && k.startsWith(SESSION_CACHE_PREFIX) && k !== fullKey) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach((k) => window.sessionStorage.removeItem(k));
+      window.sessionStorage.setItem(fullKey, serialized);
+    } catch {
+      // Ignore storage quota or private-mode errors
+    }
+  }
+}
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -192,14 +241,23 @@ export async function getNflState(): Promise<{ season: string; week: number; sea
 export async function lookupUser(username: string): Promise<SleeperUser | null> {
   const clean = username.trim().replace(/^@/, '');
   if (!clean) return null;
+  const cacheKey = `user:${clean.toLowerCase()}`;
+  const cached = readSessionCache<SleeperUser>(cacheKey);
+  if (cached) return cached;
   const data = await getOptionalJson<SleeperUser | null>(`${API}/user/${encodeURIComponent(clean)}`);
   if (!data || !data.user_id) return null;
+  writeSessionCache(cacheKey, data);
   return data;
 }
 
 export async function getUserLeagues(userId: string, season: string): Promise<SleeperLeague[]> {
+  const cacheKey = `leagues:${userId}:${season}`;
+  const cached = readSessionCache<SleeperLeague[]>(cacheKey);
+  if (cached) return cached;
   const leagues = await getOptionalJson<SleeperLeague[]>(`${API}/user/${userId}/leagues/nfl/${season}`);
-  return Array.isArray(leagues) ? leagues : [];
+  const list = Array.isArray(leagues) ? leagues : [];
+  if (list.length > 0) writeSessionCache(cacheKey, list);
+  return list;
 }
 
 let playersPromise: Promise<PlayersMap> | null = null;
@@ -274,6 +332,23 @@ export async function fetchFullLeague(
   leagueId: string,
   onProgress?: (step: string) => void
 ): Promise<RawLeaguePayload> {
+  const cacheKey = `league:${leagueId}`;
+  const cachedLeague = readSessionCache<CachedSleeperLeague>(cacheKey);
+  if (cachedLeague) {
+    onProgress?.('Loading cached league data...');
+    const [players, weeklyStats, weeklyInjuries] = await Promise.all([
+      loadPlayersRef(),
+      loadWeeklyStatsRef(cachedLeague.league.season),
+      loadWeeklyInjuriesRef(cachedLeague.league.season),
+    ]);
+    return {
+      ...cachedLeague,
+      players,
+      weeklyStats,
+      weeklyInjuries,
+    };
+  }
+
   onProgress?.('Loading league settings and rosters...');
   const [league, users, rosters, bracket, drafts, players] = await Promise.all([
     getJson<SleeperLeague>(`${API}/league/${leagueId}`),
@@ -326,7 +401,7 @@ export async function fetchFullLeague(
       : Promise.resolve(null),
   ]);
 
-  return {
+  const sleeperPayload: CachedSleeperLeague = {
     league,
     users: Array.isArray(users) ? users : [],
     rosters: Array.isArray(rosters) ? rosters : [],
@@ -336,9 +411,14 @@ export async function fetchFullLeague(
     draft: mainDraft,
     draftPicks,
     prevLeague,
+    regWeeks,
+  };
+  writeSessionCache(cacheKey, sleeperPayload);
+
+  return {
+    ...sleeperPayload,
     players,
     weeklyStats,
     weeklyInjuries,
-    regWeeks,
   };
 }

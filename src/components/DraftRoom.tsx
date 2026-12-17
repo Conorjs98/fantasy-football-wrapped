@@ -77,7 +77,7 @@ export function draftScene(
         value: `${points(p.counted)} pts`,
       })),
       leagueName: dataset.league.name,
-      seasonLabel: `SLEEPER ${dataset.league.season} • ${dataset.league.weeksCovered}`,
+      seasonLabel: `FANTASY WRAPPED ${dataset.league.season} • ${dataset.league.weeksCovered}`,
     },
     render: () => (
       <div className="relative flex h-full flex-col justify-between px-5">

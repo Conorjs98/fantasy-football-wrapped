@@ -136,7 +136,7 @@ function recordSlide(award: Award, dataset: LeagueDataset): StorySlideConfig {
         value: `${format(o.value)} ${unit}`,
       })),
       leagueName: dataset.league.name,
-      seasonLabel: `SLEEPER ${dataset.league.season} • ${dataset.league.weeksCovered}`,
+      seasonLabel: `FANTASY WRAPPED ${dataset.league.season} • ${dataset.league.weeksCovered}`,
     },
     render: () => <RecordSlideView award={award} season={dataset.league.season} />,
   };

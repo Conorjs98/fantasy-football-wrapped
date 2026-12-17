@@ -181,7 +181,7 @@ export async function renderWrappedPosterBlob(
   ctx.fill();
   ctx.fillStyle = '#0B1120';
   ctx.font = '800 24px "Outfit", system-ui, sans-serif';
-  ctx.fillText(`SLEEPER • ${league.season} WRAPPED`, 124, 137);
+  ctx.fillText(`FANTASY WRAPPED • ${league.season}`, 124, 137);
 
   ctx.fillStyle = 'rgba(203,213,225,0.72)';
   ctx.font = '700 22px "JetBrains Mono", monospace';
@@ -263,7 +263,7 @@ export async function renderWrappedPosterBlob(
 
   ctx.fillStyle = accent;
   ctx.font = '700 22px "JetBrains Mono", monospace';
-  ctx.fillText(`${league.season} SLEEPER ARCHETYPE`, 134, heroY + 66);
+  ctx.fillText(`${league.season} SEASON ARCHETYPE`, 134, heroY + 66);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 68px "Outfit", system-ui, sans-serif';
@@ -411,7 +411,7 @@ export async function renderWrappedPosterBlob(
     ctx.fillText(line, 126, quoteY + 50 + i * 48);
   });
 
-  drawFooter(ctx, W, H, league.name, `SLEEPER • ${league.weeksCovered}`);
+  drawFooter(ctx, W, H, league.name, `FANTASY WRAPPED • ${league.weeksCovered}`);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

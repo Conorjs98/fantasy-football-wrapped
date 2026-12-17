@@ -80,7 +80,7 @@ export function Compare({
       value: format(metric, m[metric]),
     })),
     leagueName,
-    seasonLabel: `SLEEPER ${season} • ${weeksCovered}`,
+    seasonLabel: `FANTASY WRAPPED ${season} • ${weeksCovered}`,
   };
 
   return (

@@ -258,7 +258,7 @@ function tradeScene(
         ...(other ? [{ label: 'Sent', value: other.received.map((p) => p.name).join(', ') || 'Picks/FAAB' }] : []),
       ],
       leagueName: dataset.league.name,
-      seasonLabel: `SLEEPER ${dataset.league.season} • ${dataset.league.weeksCovered}`,
+      seasonLabel: `FANTASY WRAPPED ${dataset.league.season} • ${dataset.league.weeksCovered}`,
     },
     render: () => <Impact t={t} side={side} trades={trades} dataset={dataset} />,
   };
@@ -471,7 +471,7 @@ export function leagueDeals(bundle: WrappedBundle): StorySlideConfig[] {
         avatar: club.avatar,
         fallbackAvatar: club.fallbackAvatar,
         leagueName: dataset.league.name,
-        seasonLabel: `SLEEPER ${dataset.league.season} • ${dataset.league.weeksCovered}`,
+        seasonLabel: `FANTASY WRAPPED ${dataset.league.season} • ${dataset.league.weeksCovered}`,
       },
       render: () => <LeagueTrade dataset={dataset} ranked={ranked} best={best} story={story} />,
     });
