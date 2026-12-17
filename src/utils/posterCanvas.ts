@@ -97,43 +97,43 @@ const POS_COLOR: Record<string, string> = {
 };
 
 function drawBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number, accent: string) {
-  ctx.fillStyle = '#0E1628';
+  ctx.fillStyle = '#0B1221';
   ctx.fillRect(0, 0, W, H);
 
-  const grad1 = ctx.createRadialGradient(W * 0.85, H * 0.14, 40, W * 0.85, H * 0.14, 720);
-  grad1.addColorStop(0, `${accent}44`);
-  grad1.addColorStop(1, 'rgba(14,22,40,0)');
-  ctx.fillStyle = grad1;
-  ctx.fillRect(0, 0, W, H);
-
-  const grad2 = ctx.createRadialGradient(W * 0.14, H * 0.86, 40, W * 0.14, H * 0.86, 660);
-  grad2.addColorStop(0, 'rgba(56,189,248,0.22)');
-  grad2.addColorStop(1, 'rgba(14,22,40,0)');
-  ctx.fillStyle = grad2;
-  ctx.fillRect(0, 0, W, H);
-
+  // Subtle architectural stadium grid (zero blurry radial orbs)
   ctx.save();
-  ctx.strokeStyle = 'rgba(0, 206, 184, 0.16)';
-  ctx.lineWidth = 2.5;
-  for (let i = 0; i < 5; i++) {
+  ctx.strokeStyle = 'rgba(0, 206, 184, 0.06)';
+  ctx.lineWidth = 1.5;
+  for (let x = 0; x <= W; x += 48) {
     ctx.beginPath();
-    ctx.arc(W * 0.9, H * 0.12, 160 + i * 72, 0, Math.PI * 2);
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= H; y += 48) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
     ctx.stroke();
   }
   ctx.restore();
 
-  drawRoundedRect(ctx, 44, 44, W - 88, H - 88, 46);
-  ctx.strokeStyle = 'rgba(148, 179, 253, 0.2)';
-  ctx.lineWidth = 3;
+  // Crisp outer editorial print frame + bottom accent strip
+  drawRoundedRect(ctx, 40, 40, W - 80, H - 80, 40);
+  ctx.strokeStyle = '#26395E';
+  ctx.lineWidth = 4;
   ctx.stroke();
+
+  ctx.fillStyle = accent || '#00CEB8';
+  ctx.fillRect(40, H - 52, W - 80, 12);
 }
 
 function drawFooter(ctx: CanvasRenderingContext2D, W: number, H: number, leagueName: string, seasonLabel: string) {
-  ctx.fillStyle = 'rgba(148,179,253,0.18)';
-  ctx.fillRect(90, H - 186, W - 180, 2);
+  ctx.fillStyle = '#26395E';
+  ctx.fillRect(90, H - 186, W - 180, 3);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 30px "Outfit", system-ui, sans-serif';
+  ctx.font = '900 30px "Archivo", "Outfit", system-ui, sans-serif';
   const nameText = leagueName.length > 26 ? leagueName.slice(0, 25) + '…' : leagueName;
   ctx.fillText(nameText.toUpperCase(), 94, H - 122);
 
@@ -147,6 +147,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, W: number, H: number, leagueN
 async function ensureFonts() {
   try {
     await Promise.all([
+      document.fonts.load('900 56px Archivo'),
       document.fonts.load('800 54px Outfit'),
       document.fonts.load('700 22px "JetBrains Mono"'),
       document.fonts.load('italic 700 34px "Plus Jakarta Sans"'),
@@ -469,16 +470,16 @@ export async function renderSlideCardBlob(spec: ShareCardSpec): Promise<Blob> {
 
   // Title
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 72px "Outfit", system-ui, sans-serif';
+  ctx.font = '900 70px "Archivo", "Outfit", system-ui, sans-serif';
   ctx.textAlign = 'center';
   const titleLines = wrapText(ctx, spec.title, W - 180).slice(0, 3);
   titleLines.forEach((line) => {
     ctx.fillText(line, W / 2, cursorY);
-    cursorY += 80;
+    cursorY += 78;
   });
 
   if (spec.subtitle) {
-    ctx.fillStyle = '#CBD5E1';
+    ctx.fillStyle = '#B5C6E0';
     ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
     const subLines = wrapText(ctx, spec.subtitle, W - 200).slice(0, 2);
     subLines.forEach((line) => {
@@ -487,22 +488,25 @@ export async function renderSlideCardBlob(spec: ShareCardSpec): Promise<Blob> {
     });
   }
 
-  // Hero stat box
+  // Hero stat box (crisp solid surface + hard offset shadow)
   if (spec.heroValue) {
     cursorY += 36;
-    drawRoundedRect(ctx, 110, cursorY, W - 220, 250, 34);
-    ctx.fillStyle = '#182238';
+    drawRoundedRect(ctx, 118, cursorY + 8, W - 220, 250, 30);
+    ctx.fillStyle = '#040812';
     ctx.fill();
-    ctx.strokeStyle = `${accent}66`;
-    ctx.lineWidth = 3;
+    drawRoundedRect(ctx, 110, cursorY, W - 220, 250, 30);
+    ctx.fillStyle = '#141F35';
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
     ctx.stroke();
 
     ctx.fillStyle = accent;
-    ctx.font = '900 112px "Outfit", system-ui, sans-serif';
+    ctx.font = '900 112px "Archivo", "Outfit", system-ui, sans-serif';
     ctx.fillText(spec.heroValue, W / 2, cursorY + 148);
 
     if (spec.heroLabel) {
-      ctx.fillStyle = '#94A3B8';
+      ctx.fillStyle = '#9EB3D6';
       ctx.font = '700 24px "JetBrains Mono", monospace';
       ctx.fillText(spec.heroLabel.toUpperCase(), W / 2, cursorY + 206);
     }
@@ -515,25 +519,28 @@ export async function renderSlideCardBlob(spec: ShareCardSpec): Promise<Blob> {
     cursorY += 16;
     const rows = spec.rows.slice(0, 4);
     const boxH = rows.length * 106 + 36;
-    drawRoundedRect(ctx, 90, cursorY, W - 180, boxH, 30);
-    ctx.fillStyle = '#182238';
+    drawRoundedRect(ctx, 98, cursorY + 8, W - 180, boxH, 28);
+    ctx.fillStyle = '#040812';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(148,179,253,0.18)';
-    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 90, cursorY, W - 180, boxH, 28);
+    ctx.fillStyle = '#141F35';
+    ctx.fill();
+    ctx.strokeStyle = '#26395E';
+    ctx.lineWidth = 3;
     ctx.stroke();
 
     rows.forEach((r, idx) => {
       const ry = cursorY + 62 + idx * 106;
       if (idx > 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+        ctx.fillStyle = '#26395E';
         ctx.fillRect(126, ry - 44, W - 252, 2);
       }
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 32px "Outfit", system-ui, sans-serif';
+      ctx.font = '900 32px "Archivo", "Outfit", system-ui, sans-serif';
       ctx.fillText(r.label.slice(0, 28), 126, ry);
       if (r.sub) {
-        ctx.fillStyle = '#94A3B8';
-        ctx.font = '500 23px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillStyle = '#9EB3D6';
+        ctx.font = '600 23px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.fillText(r.sub.slice(0, 40), 126, ry + 34);
       }
       ctx.fillStyle = accent;
