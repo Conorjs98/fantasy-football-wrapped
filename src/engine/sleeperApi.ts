@@ -192,7 +192,6 @@ function writeSessionCache<T>(key: string, data: T): void {
   try {
     window.sessionStorage.setItem(fullKey, serialized);
   } catch {
-    // Evict older ffw_sleeper_v2 entries and retry once if sessionStorage is near quota
     try {
       const toRemove: string[] = [];
       for (let i = 0; i < window.sessionStorage.length; i++) {
