@@ -1,0 +1,344 @@
+export interface SleeperUser {
+  user_id: string;
+  username?: string;
+  display_name: string;
+  avatar: string | null;
+  metadata?: {
+    team_name?: string;
+    avatar?: string;
+  };
+}
+
+export interface SleeperLeague {
+  league_id: string;
+  name: string;
+  season: string;
+  status: string;
+  sport: string;
+  avatar: string | null;
+  total_rosters: number;
+  draft_id: string | null;
+  previous_league_id: string | null;
+  roster_positions: string[];
+  scoring_settings: Record<string, number>;
+  metadata?: Record<string, string | null>;
+  settings: {
+    num_teams?: number;
+    divisions?: number;
+    playoff_teams?: number;
+    playoff_week_start?: number;
+    last_scored_leg?: number;
+    leg?: number;
+    waiver_type?: number; // 0=rolling, 1=reverse, 2=FAAB
+    waiver_budget?: number;
+    best_ball?: number;
+    league_average_match?: number;
+    type?: number; // 0=redraft, 1=keeper, 2=dynasty, 3=guillotine
+    start_week?: number;
+  };
+}
+
+export interface SleeperRoster {
+  roster_id: number;
+  owner_id: string | null;
+  co_owners?: string[] | null;
+  players?: string[] | null;
+  metadata?: {
+    record?: string;
+    streak?: string;
+  };
+  settings: {
+    wins?: number;
+    losses?: number;
+    ties?: number;
+    fpts?: number;
+    fpts_decimal?: number;
+    fpts_against?: number;
+    fpts_against_decimal?: number;
+    ppts?: number;
+    ppts_decimal?: number;
+    waiver_budget_used?: number;
+    division?: number;
+  };
+}
+
+export interface SleeperMatchup {
+  roster_id: number;
+  matchup_id: number | null;
+  points: number | null;
+  starters?: string[] | null;
+  starters_points?: number[] | null;
+  players?: string[] | null;
+  players_points?: Record<string, number> | null;
+}
+
+export interface SleeperTransaction {
+  transaction_id: string;
+  type: 'waiver' | 'free_agent' | 'trade' | 'commissioner';
+  status: 'complete' | 'failed';
+  leg: number;
+  status_updated: number;
+  roster_ids: number[];
+  adds: Record<string, number> | null;
+  drops: Record<string, number> | null;
+  draft_picks?: {
+    season: string;
+    round: number;
+    roster_id: number;
+    previous_owner_id: number;
+    owner_id: number;
+  }[];
+  waiver_budget?: {
+    sender: number;
+    receiver: number;
+    amount: number;
+  }[];
+  settings?: {
+    waiver_bid?: number;
+  };
+}
+
+export interface SleeperBracketGame {
+  r: number;
+  m: number;
+  t1: number | null;
+  t2: number | null;
+  w: number | null;
+  l: number | null;
+}
+
+export interface SleeperDraft {
+  draft_id: string;
+  type: string;
+  status: string;
+  season: string;
+  settings?: {
+    rounds?: number;
+    teams?: number;
+  };
+  slot_to_roster_id?: Record<string, number>;
+}
+
+export interface SleeperDraftPick {
+  round: number;
+  pick_no: number;
+  draft_slot: number;
+  roster_id: number;
+  player_id: string;
+  metadata?: {
+    first_name?: string;
+    last_name?: string;
+    position?: string;
+    team?: string;
+  };
+}
+
+export type PlayersMap = Record<string, [string, string, string]>; // [name, positionsSlash, team]
+export type WeeklyStatsMap = Record<string, Record<string, Record<string, number>>>; // { week: { pid: stats } }
+export type WeeklyInjuriesMap = Record<string, Record<string, 'I' | 'O'>>;
+
+export interface RawLeaguePayload {
+  league: SleeperLeague;
+  users: SleeperUser[];
+  rosters: SleeperRoster[];
+  bracket: SleeperBracketGame[];
+  matchupsByWeek: SleeperMatchup[][];
+  transactionsByWeek: SleeperTransaction[][];
+  draft: SleeperDraft | null;
+  draftPicks: SleeperDraftPick[];
+  prevLeague: {
+    season: string;
+    rosters: SleeperRoster[];
+    bracket: SleeperBracketGame[];
+  } | null;
+  players: PlayersMap;
+  weeklyStats: WeeklyStatsMap | null;
+  weeklyInjuries: WeeklyInjuriesMap | null;
+  regWeeks: number;
+}
+
+const API = 'https://api.sleeper.app/v1';
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Sleeper API error (${res.status})`);
+  }
+  return res.json() as Promise<T>;
+}
+
+async function getOptionalJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function extractLeagueId(input: string): string | null {
+  const trimmed = input.trim();
+  const urlMatch = trimmed.match(/leagues\/(\d{10,22})/);
+  if (urlMatch) return urlMatch[1];
+  if (/^\d{10,22}$/.test(trimmed)) return trimmed;
+  return null;
+}
+
+export async function getNflState(): Promise<{ season: string; week: number; season_type: string }> {
+  return getJson(`${API}/state/nfl`);
+}
+
+export async function lookupUser(username: string): Promise<SleeperUser | null> {
+  const clean = username.trim().replace(/^@/, '');
+  if (!clean) return null;
+  const data = await getOptionalJson<SleeperUser | null>(`${API}/user/${encodeURIComponent(clean)}`);
+  if (!data || !data.user_id) return null;
+  return data;
+}
+
+export async function getUserLeagues(userId: string, season: string): Promise<SleeperLeague[]> {
+  const leagues = await getOptionalJson<SleeperLeague[]>(`${API}/user/${userId}/leagues/nfl/${season}`);
+  return Array.isArray(leagues) ? leagues : [];
+}
+
+let playersPromise: Promise<PlayersMap> | null = null;
+const statsCache = new Map<string, Promise<WeeklyStatsMap | null>>();
+const injuryCache = new Map<string, Promise<WeeklyInjuriesMap | null>>();
+
+export function loadPlayersRef(): Promise<PlayersMap> {
+  if (!playersPromise) {
+    playersPromise = getJson<PlayersMap>('/data/players.min.json');
+  }
+  return playersPromise;
+}
+
+export function loadWeeklyStatsRef(season: string): Promise<WeeklyStatsMap | null> {
+  if (!statsCache.has(season)) {
+    statsCache.set(season, getOptionalJson<WeeklyStatsMap>(`/data/stats-${season}.min.json`));
+  }
+  return statsCache.get(season)!;
+}
+
+export function loadWeeklyInjuriesRef(season: string): Promise<WeeklyInjuriesMap | null> {
+  if (!injuryCache.has(season)) {
+    injuryCache.set(season, getOptionalJson<WeeklyInjuriesMap>(`/data/injuries-${season}.min.json`));
+  }
+  return injuryCache.get(season)!;
+}
+
+export function playerAvatarUrl(playerId: string, pos: string): string {
+  if (pos === 'DEF' || /^[A-Z]{2,3}$/.test(playerId)) {
+    return `https://sleepercdn.com/images/team_logos/nfl/${playerId.toLowerCase()}.png`;
+  }
+  return `https://sleepercdn.com/content/nfl/players/thumb/${playerId}.jpg`;
+}
+
+export function sleeperAvatarUrl(avatarHash: string | null | undefined, full = false): string | null {
+  if (!avatarHash) return null;
+  if (avatarHash.startsWith('http://') || avatarHash.startsWith('https://')) return avatarHash;
+  return `https://sleepercdn.com/avatars/${full ? '' : 'thumbs/'}${avatarHash}`;
+}
+
+async function runBatched<T, R>(items: T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let idx = 0;
+  async function worker() {
+    while (idx < items.length) {
+      const i = idx++;
+      out[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return out;
+}
+
+export function checkLeagueSupported(league: SleeperLeague): string | null {
+  if (league.sport && league.sport !== 'nfl') {
+    return `Only NFL Sleeper leagues are supported right now (found ${league.sport.toUpperCase()}).`;
+  }
+  if (league.status === 'pre_draft' || league.status === 'drafting') {
+    return 'This league has not played regular-season games yet.';
+  }
+  if (league.settings?.type === 3) {
+    return 'Guillotine leagues are not supported yet because they do not use head-to-head matchups.';
+  }
+  const scored = league.settings?.last_scored_leg || league.settings?.leg || 0;
+  if (scored < 2) {
+    return 'This league needs at least two scored weeks to generate a Wrapped.';
+  }
+  return null;
+}
+
+export async function fetchFullLeague(
+  leagueId: string,
+  onProgress?: (step: string) => void
+): Promise<RawLeaguePayload> {
+  onProgress?.('Loading league settings and rosters...');
+  const [league, users, rosters, bracket, drafts, players] = await Promise.all([
+    getJson<SleeperLeague>(`${API}/league/${leagueId}`),
+    getJson<SleeperUser[]>(`${API}/league/${leagueId}/users`),
+    getJson<SleeperRoster[]>(`${API}/league/${leagueId}/rosters`),
+    getOptionalJson<SleeperBracketGame[]>(`${API}/league/${leagueId}/winners_bracket`),
+    getOptionalJson<SleeperDraft[]>(`${API}/league/${leagueId}/drafts`),
+    loadPlayersRef(),
+  ]);
+
+  if (!league || !league.league_id) {
+    throw new Error('League not found on Sleeper. Check the league ID and try again.');
+  }
+  const unsupported = checkLeagueSupported(league);
+  if (unsupported) throw new Error(unsupported);
+
+  const playoffStart = league.settings?.playoff_week_start || 15;
+  const lastScored = league.settings?.last_scored_leg || league.settings?.leg || 14;
+  const regWeeks = playoffStart > 1 ? Math.min(lastScored, playoffStart - 1) : Math.min(lastScored, 17);
+  if (regWeeks < 2) {
+    throw new Error('This league does not have enough scored regular-season weeks yet.');
+  }
+
+  onProgress?.(`Fetching ${regWeeks} weeks of matchups and transactions...`);
+  const weekNums = Array.from({ length: regWeeks }, (_, i) => i + 1);
+
+  const [matchupsByWeek, transactionsByWeek, weeklyStats, weeklyInjuries] = await Promise.all([
+    runBatched(weekNums, 10, (w) => getJson<SleeperMatchup[]>(`${API}/league/${leagueId}/matchups/${w}`)),
+    runBatched(weekNums, 10, (w) => getJson<SleeperTransaction[]>(`${API}/league/${leagueId}/transactions/${w}`)),
+    loadWeeklyStatsRef(league.season),
+    loadWeeklyInjuriesRef(league.season),
+  ]);
+
+  onProgress?.('Loading draft picks and prior season history...');
+  const mainDraft = Array.isArray(drafts) && drafts.length ? drafts[0] : null;
+  const [draftPicks, prevLeague] = await Promise.all([
+    mainDraft?.draft_id
+      ? getOptionalJson<SleeperDraftPick[]>(`${API}/draft/${mainDraft.draft_id}/picks`).then((r) => r || [])
+      : Promise.resolve([]),
+    league.previous_league_id
+      ? Promise.all([
+          getOptionalJson<SleeperLeague>(`${API}/league/${league.previous_league_id}`),
+          getOptionalJson<SleeperRoster[]>(`${API}/league/${league.previous_league_id}/rosters`),
+          getOptionalJson<SleeperBracketGame[]>(`${API}/league/${league.previous_league_id}/winners_bracket`),
+        ]).then(([pl, pr, pb]) =>
+          pl && Array.isArray(pr) && pr.length
+            ? { season: pl.season, rosters: pr, bracket: Array.isArray(pb) ? pb : [] }
+            : null
+        )
+      : Promise.resolve(null),
+  ]);
+
+  return {
+    league,
+    users: Array.isArray(users) ? users : [],
+    rosters: Array.isArray(rosters) ? rosters : [],
+    bracket: Array.isArray(bracket) ? bracket : [],
+    matchupsByWeek,
+    transactionsByWeek,
+    draft: mainDraft,
+    draftPicks,
+    prevLeague,
+    players,
+    weeklyStats,
+    weeklyInjuries,
+    regWeeks,
+  };
+}

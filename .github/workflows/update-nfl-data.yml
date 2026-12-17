@@ -1,0 +1,32 @@
+name: Update Weekly NFL Reference Data
+
+on:
+  schedule:
+    # Every Tuesday at 13:00 UTC (after Monday Night Football stat corrections)
+    - cron: '0 13 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch and slim Sleeper NFL players, stats, and injury absences
+        run: node scripts/build-nfl-data.mjs
+      - name: Commit updated static reference data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/
+          if git diff --staged --quiet; then
+            echo "No changes to NFL data."
+          else
+            git commit -m "Update weekly NFL reference data"
+            git push
+          fi
