@@ -404,7 +404,7 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
         </div>
 
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {[
               [
                 '01 · ZERO SIGN-IN',
@@ -413,15 +413,9 @@ export function HomeGate({ loadingStep, error, onSelectLeague }: HomeGateProps) 
                 '#00CEB8',
               ],
               [
-                '02 · 4-STYLE CARD STUDIO',
-                'Built for X & group chats',
-                'Export Bento, Poster, Headline, or OG cards in 9:16 Story, 1:1 Square, or 4:3 Wide PNG.',
-                '#38BDF8',
-              ],
-              [
-                '03 · FULL LEAGUE TOOLS',
+                '02 · FULL LEAGUE TOOLS',
                 'Beyond the story',
-                'Every team gets a profile page, plus Draft Room grades, Trade replays, and the Schedule Multiverse.',
+                'Every team gets a profile page with shareable cards, plus Draft Room grades, Trade replays, and the Schedule Multiverse.',
                 '#FFD166',
               ],
             ].map(([kicker, title, desc, color]) => (
